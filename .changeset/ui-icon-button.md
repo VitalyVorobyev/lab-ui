@@ -1,5 +1,5 @@
 ---
-"@vitavision/ui": minor
+"@vitavision/ui": patch
 ---
 
 Add `IconButton` and `IconToggleGroup`, the icon-only controls for dense toolbars. `IconButton` takes a required `label` that is both its accessible name and its tooltip (with an optional `hint` line and `shortcut` key cap), `pressed` for a toggle, and the `variant` and `size` of `Button`. `IconToggleGroup` is a strip of icon toggles, one selected (`type="single"`, the default) or any number (`type="multiple"`), controlled with `value` or uncontrolled with `defaultValue`, with arrow-key movement along the strip. Both need a `TooltipProvider` above them.

@@ -1,5 +1,5 @@
 ---
-"@vitavision/forms": minor
+"@vitavision/forms": patch
 ---
 
 `SchemaValueForm` can lay out dense settings.
