@@ -100,7 +100,8 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - run: bunx playwright install --with-deps chromium
+      # Chromium for the story harness; WebKit for the zoom-sharpness test.
+      - run: bunx playwright install --with-deps chromium webkit
         working-directory: apps/storybook
       - run: bun run test:stories
 

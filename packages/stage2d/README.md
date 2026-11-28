@@ -28,9 +28,11 @@ inspector's "frame this", drives it through `ImageStage`'s `ref` (`StageHandle`:
 `fit`, `zoomTo`). `initialView="fit"` opens a `null` view at fit even when the image would fit
 at 1:1. `fit={{ padding, upscale }}` gives every fit path (the initial fit, `fit()`, the `0` key, the
 double-click toggle, the toolbar button, `data-fit`) a margin in CSS pixels and, with `upscale: false`, a cap
-at 1:1. The transformed box carries `will-change: transform` (and `data-moving`) only while the view
-moves and for 150 ms after: always on, Chromium keeps the layer at the raster scale it had when the hint
-was applied and a zoomed-in image and its strokes stay blurry.
+at 1:1. The stage box is sized to the zoomed image and only translated, never scaled by a transform, so the
+photograph's pixels show as hard blocks and overlay marks keep their screen size and sharp strokes at
+any zoom, in Chromium and WebKit alike. It carries `data-moving` while the view changes and
+`will-change: transform` only while it pans. A layer that places an HTML element in image pixels uses
+percentages of the box, since the box's CSS size is the zoomed size.
 `api/mapValues.ts` decodes the `VAM1` float32-plane wire format into indexable values
 (`decodePlane`, `valueAt`, `valuesAt`, `fractionOf`, `fetchPlane`) — it never draws;
 colour range and colormap stay the caller's decision.

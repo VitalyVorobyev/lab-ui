@@ -5,8 +5,10 @@
  * measurement overlay drawn in source-image pixel coordinates — and the layers only stay
  * registered with each other if one transform moves all of them.
  *
- * The stage element is laid out at **exactly the image's pixel size** and carries the whole
- * transform (see `view.ts`). Two things follow, and both are the point:
+ * The stage element is sized to **exactly the zoomed image** (the image's pixel size times
+ * `scale`) and translated to its place (see `view.ts`); it is never scaled by a transform, so the
+ * browser draws every layer at screen resolution however far it is zoomed. Two things follow, and
+ * both are the point:
  *
  *   - a child `<svg viewBox="0 0 W H">` at `inset-0` is registered with the photograph at
  *     every viewport size, with no letterbox correction to get wrong. Its predecessor
@@ -55,14 +57,14 @@ import {
 
 const WHEEL_SENSITIVITY = 0.0015;
 /**
- * How long after the last view change the stage box keeps `will-change: transform`.
+ * How long after the last pan the stage box keeps `will-change: transform`.
  *
- * The hint keeps a pan on the compositor (without it every overlay path is repainted each
- * frame: 130 ms against 17 ms with 4,000 corners in view under software raster), but Chromium
- * then keeps the layer at the raster scale it had when the hint was applied, so the stage
- * would stay blurry after a zoom. Measured in `willChange.browser.test.ts`: always on, the
- * edge of a zoomed image ramps over 6 px and a 1 px line smears to 10; cleared once the view
- * has settled, both are as sharp as with no hint. Cleared, the layer re-rasterises.
+ * The box is sized to the zoomed image and only ever translated, so a promoted layer is
+ * rasterised at the device's own resolution and a pan stays on the compositor (without the hint
+ * every overlay path is repainted each frame: 130 ms against 17 ms with 4,000 corners in view
+ * under software raster). The hint is never on across a zoom: a layer whose size changes while
+ * it is promoted keeps stale tiles (Chromium shows a blurred strip of the old raster, measured
+ * in `apps/storybook/test/crisp-zoom.browser.test.tsx`).
  */
 const MOVING_SETTLE_MS = 150;
 /** The view before the viewport has been measured — nothing is on screen yet. */
@@ -189,7 +191,7 @@ export interface ImageStageProps {
    * cause `"measure"`.
    */
   onView: (view: StageView, change: StageViewChange) => void;
-  /** Layers, each `absolute inset-0` and sized by the stage. */
+  /** Layers, each `absolute inset-0` and sized by the stage (the zoomed image). */
   children: ReactNode;
   /** Rendered floating over the bottom-left, outside the transform. */
   toolbar?: ReactNode;
@@ -269,13 +271,19 @@ export interface ImageStageProps {
 }
 
 /**
- * A pannable, zoomable viewport over a stack of layers laid out at the image's own pixel
- * size, so an overlay drawn in image coordinates stays registered with the photograph at
- * any zoom and window size. Layers read the transform through `useStage`.
+ * A pannable, zoomable viewport over a stack of layers that fill one box (`[data-stage]`) sized
+ * to the zoomed image, so an overlay drawn in image coordinates (a child `<svg>` with
+ * `viewBox={imageViewBox(image)}`) stays registered with the photograph at any zoom and window
+ * size. Layers read the transform through `useStage`.
  *
- * The transformed box (`[data-stage]`) carries `will-change: transform` and `data-moving` while
- * the view changes and for 150 ms after, so a pan stays on the compositor and the layer
- * re-rasterises sharp once the view settles.
+ * Nothing is magnified by the compositor: the photograph's pixels are drawn as blocks
+ * (`ImageLayer`, past `pixelatedAbove`) and every vector layer is rasterised at screen
+ * resolution, so 1 px marks stay 1 px at 32x. A layer that positions an HTML element in
+ * image pixels must use percentages of the box (`x / image.width * 100%`) or `useStage`'s
+ * `toViewport`, since the box's CSS size is the zoomed size.
+ *
+ * The box carries `data-moving` while the view changes and for 150 ms after, and
+ * `will-change: transform` while it only pans, so a pan stays on the compositor.
  *
  * State is exposed on the viewport as `data-fit` (the view is fit), `data-panning` (a drag
  * is in progress) and `data-pan-mode` (the hand tool is on or space is held), each present
@@ -369,12 +377,16 @@ export function ImageStage({
   const [hits] = useState(() => createHitRegistry<StagePointerEvent>());
   const panButtons = useMemo(() => panButtonCodes(panButton), [panButton]);
 
-  // `will-change: transform` (and `data-moving`) on the transformed box while the view moves, set
-  // on the element itself so a pan costs no React render; see `MOVING_SETTLE_MS`.
+  // `data-moving` on the box while the view changes, and `will-change: transform` while it only
+  // pans (the scale is unchanged); set on the element itself so a pan costs no React render.
+  // See `MOVING_SETTLE_MS`.
+  const scaleRef = useRef(effective.scale);
   useEffect(() => {
     const element = boxRef.current;
     if (!element) return;
-    element.style.willChange = "transform";
+    const zoomed = scaleRef.current !== effective.scale;
+    scaleRef.current = effective.scale;
+    element.style.willChange = zoomed ? "" : "transform";
     element.dataset["moving"] = "";
     const timer = setTimeout(() => {
       element.style.willChange = "";
@@ -871,15 +883,17 @@ export function ImageStage({
           onContextMenu={panButtons.has(2) ? (event) => event.preventDefault() : undefined}
           onKeyDown={onKeyDown}
         >
-          {/* One transformed box holding every layer, laid out at the image's own pixel size. */}
+          {/* One box holding every layer, sized to the zoomed image and only translated: no layer is
+              ever scaled by a transform, so the compositor never magnifies a raster and the
+              photograph and every overlay are drawn at screen resolution at any zoom. */}
           <div
             ref={boxRef}
             data-stage
-            className="absolute top-0 left-0 origin-top-left"
+            className="absolute top-0 left-0"
             style={{
-              width: image.width,
-              height: image.height,
-              transform: `translate(${effective.tx}px, ${effective.ty}px) scale(${effective.scale})`,
+              width: image.width * effective.scale,
+              height: image.height * effective.scale,
+              transform: `translate(${effective.tx}px, ${effective.ty}px)`,
             }}
           >
             {children}

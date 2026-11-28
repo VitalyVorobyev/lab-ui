@@ -97,6 +97,8 @@ function StatefulStage({ options = {}, ...args }: ImageStageProps & { options?: 
     <div style={{ height: 480 }}>
       <ImageStage
         {...args}
+        // Sized inline: without the stylesheet the viewport would take its height from the zoomed image.
+        style={{ height: "100%", ...args.style }}
         view={view}
         onView={(next, change) => {
           setView(next);
@@ -123,14 +125,17 @@ function readoutText(root: HTMLElement): string {
   return span?.textContent ?? "";
 }
 
+/** A fingerprint of the stage's view: its translation and its zoomed width. */
 function stageTransform(root: HTMLElement): string {
-  return root.querySelector<HTMLElement>("[data-stage]")?.style.transform ?? "";
+  const box = root.querySelector<HTMLElement>("[data-stage]");
+  return `${box?.style.transform ?? ""} ${box?.style.width ?? ""}`;
 }
 
-/** The stage's `translate(tx, ty) scale(scale)` as numbers. */
-function stageView(root: HTMLElement): StageView {
-  const match = /^translate\((\S+)px, (\S+)px\) scale\((\S+)\)$/.exec(stageTransform(root));
-  return { scale: Number(match?.[3]), tx: Number(match?.[1]), ty: Number(match?.[2]) };
+/** The stage box's `translate(tx, ty)` and its width over the image's, as a view. */
+function stageView(root: HTMLElement, image: { width: number } = IMAGE): StageView {
+  const box = root.querySelector<HTMLElement>("[data-stage]");
+  const match = /^translate\((\S+)px, (\S+)px\)$/.exec(box?.style.transform ?? "");
+  return { scale: Number.parseFloat(box?.style.width ?? "") / image.width, tx: Number(match?.[1]), ty: Number(match?.[2]) };
 }
 
 const meta = {
@@ -143,8 +148,8 @@ const meta = {
         component: `A pannable, zoomable frame that transforms **every stacked layer together** — the photograph, a
 mask, a \`MeasureOverlay\`, interactive handles — so they stay registered at any zoom and window size.
 
-The stage is laid out at the image's own pixel size and carries the whole transform; \`scale\` is CSS
-pixels per image pixel (\`1\` is 100%). The \`view\` is controlled: pass \`null\` to open at a sensible
+The stage box is sized to the zoomed image and translated to its place, never scaled by a CSS transform,
+so every layer is drawn at screen resolution at any zoom; \`scale\` is CSS pixels per image pixel (\`1\` is 100%). The \`view\` is controlled: pass \`null\` to open at a sensible
 view (1:1 if the image fits, otherwise fit) and store what \`onView\` reports; a non-null opening view
 is kept, only clamped to what the viewport allows. Layers read the transform through \`useStage()\`.
 \`StageToolbar\` (zoom out / percentage menu / zoom in / fit / 100%, plus app groups built from
@@ -163,9 +168,8 @@ stage's hit-test; a press then reaches them (\`PointSet\`'s \`onItemPress\`) bef
 handle's \`fit()\`, the \`0\` key, the double-click toggle, the toolbar's Fit button) and to \`data-fit\`.
 
 **State** is on the viewport as \`data-fit\`, \`data-panning\` and \`data-pan-mode\` (present or absent),
-so styling can follow it without a callback. The transformed box (\`[data-stage]\`) carries \`will-change: transform\`
-and \`data-moving\` while the view changes and for 150 ms after, so a pan stays on the compositor and the layers
-re-rasterise sharp once it settles.
+so styling can follow it without a callback. The box (\`[data-stage]\`) carries \`data-moving\` while the view
+changes and for 150 ms after, and \`will-change: transform\` while it only pans, so a pan stays on the compositor.
 
 **Use** it for any image result a reader inspects — anything drawn in source-image pixel coordinates.
 A press pans only when no layer claims it: an interactive layer stops propagation on \`pointerdown\`
@@ -339,7 +343,10 @@ function RoiLayer({ selected, onSelect }: { selected: boolean; onSelect: () => v
   const stage = useStage();
   const [centre, setCentre] = useState<Point>({ x: 640, y: 512 });
   const half = 100;
-  const handle = stage.imageLength(16);
+  // The stage box is the zoomed image, so an HTML layer places itself in percentages of it and
+  // sizes marks in screen pixels.
+  const pct = (value: number, of: number) => `${(value / of) * 100}%`;
+  const at = { left: pct(centre.x + 0.5, stage.image.width), top: pct(centre.y + 0.5, stage.image.height) };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
     // The hand tool and a held space bar outrank the layer.
@@ -365,11 +372,11 @@ function RoiLayer({ selected, onSelect }: { selected: boolean; onSelect: () => v
         aria-hidden
         className="pointer-events-none absolute border-signal"
         style={{
-          left: centre.x + 0.5 - half,
-          top: centre.y + 0.5 - half,
-          width: 2 * half,
-          height: 2 * half,
-          borderWidth: stage.imageLength(selected ? 2 : 1),
+          left: pct(centre.x + 0.5 - half, stage.image.width),
+          top: pct(centre.y + 0.5 - half, stage.image.height),
+          width: pct(2 * half, stage.image.width),
+          height: pct(2 * half, stage.image.height),
+          borderWidth: selected ? 2 : 1,
           borderStyle: selected ? "solid" : "dashed",
         }}
       />
@@ -379,11 +386,11 @@ function RoiLayer({ selected, onSelect }: { selected: boolean; onSelect: () => v
         aria-pressed={selected}
         className="absolute cursor-move rounded-full border-white bg-signal"
         style={{
-          left: centre.x + 0.5 - handle / 2,
-          top: centre.y + 0.5 - handle / 2,
-          width: handle,
-          height: handle,
-          borderWidth: stage.imageLength(2),
+          ...at,
+          transform: "translate(-50%, -50%)",
+          width: 16,
+          height: 16,
+          borderWidth: 2,
         }}
         onPointerDown={onPointerDown}
         onDoubleClick={(event) => event.stopPropagation()}
@@ -595,6 +602,7 @@ function InspectorDriven(args: ImageStageProps) {
       <div style={{ height: 420 }}>
         <ImageStage
           {...args}
+          style={{ height: "100%", ...args.style }}
           ref={stageRef}
           view={view}
           onView={(next, change) => {
@@ -639,14 +647,29 @@ export const InitialViewFit: Story = {
   play: async ({ canvas, canvasElement }) => {
     const viewport = canvas.getByRole("application", { name: "Image canvas" });
     await waitFor(() => expect(viewport).toHaveAttribute("data-fit"));
-    await expect(stageView(canvasElement).scale).toBeGreaterThan(1);
+    await expect(stageView(canvasElement, SMALL).scale).toBeGreaterThan(1);
   },
 };
 
 export const InitialViewAuto: Story = {
   args: { image: SMALL, style: SIZED },
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(stageView(canvasElement).scale).toBe(1));
+    await waitFor(() => expect(stageView(canvasElement, SMALL).scale).toBe(1));
+  },
+};
+
+/**
+ * Zoomed far in, the box is as large as the zoomed image and is only translated, so the browser
+ * draws the photograph's pixels and every overlay at screen resolution: nothing is magnified from a
+ * smaller raster.
+ */
+export const ZoomedFarIn: Story = {
+  args: { image: SMALL, view: { scale: 32, tx: -1500, ty: -1000 }, style: SIZED },
+  play: async ({ canvasElement }) => {
+    const box = canvasElement.querySelector<HTMLElement>("[data-stage]")!;
+    await waitFor(() => expect(stageView(canvasElement, SMALL).scale).toBe(32));
+    await expect(box.style.width).toBe(`${SMALL.width * 32}px`);
+    await expect(box.style.transform).not.toContain("scale");
   },
 };
 
@@ -657,14 +680,14 @@ export const FitOptions: Story = {
     const viewport = canvas.getByRole("application", { name: "Image canvas" });
     await waitFor(() => expect(viewport).toHaveAttribute("data-fit"));
     // 120 x 96 is smaller than the frame: capped at 1:1 and centred, where plain fit would be 3.75x.
-    await waitFor(() => expect(stageView(canvasElement).scale).toBe(1));
+    await waitFor(() => expect(stageView(canvasElement, SMALL).scale).toBe(1));
     // Zoom in, then every fit path returns to the same view and is recognised as fit.
     viewport.focus();
     await userEvent.keyboard("{+}");
     await waitFor(() => expect(viewport).not.toHaveAttribute("data-fit"));
     await userEvent.keyboard("0");
     await waitFor(() => expect(viewport).toHaveAttribute("data-fit"));
-    await expect(stageView(canvasElement).scale).toBe(1);
+    await expect(stageView(canvasElement, SMALL).scale).toBe(1);
   },
 };
 

@@ -11,6 +11,7 @@ import { defineConfig } from "vitest/config";
  *     `play` function run, then axe in the light and the dark theme — 0 serious/critical;
  *   - `ssr`: `renderToString` in Node with 0 console errors or warnings (vitavision renders
  *     on the server, so every package must);
+ *   - `webkit`: the zoom-sharpness test in WebKit;
  *   - `motion`: Chromium started with `prefers-reduced-motion: reduce`, for the tests that
  *     need the media query to be genuinely in effect (the `browser` project leaves it off).
  */
@@ -29,6 +30,21 @@ export default defineConfig({
             headless: true,
             provider: playwright(),
             instances: [{ browser: "chromium" }],
+            viewport: { width: 1280, height: 800 },
+          },
+        },
+      },
+      {
+        extends: true,
+        // The zoom-sharpness test again in WebKit, the engine of Safari and of a desktop webview.
+        test: {
+          name: "webkit",
+          include: ["test/crisp-zoom.browser.test.tsx"],
+          browser: {
+            enabled: true,
+            headless: true,
+            provider: playwright(),
+            instances: [{ browser: "webkit" }],
             viewport: { width: 1280, height: 800 },
           },
         },

@@ -132,13 +132,14 @@ function probe() {
 }
 
 describe("ImageStage", () => {
-  it("lays the stage out at the image's own pixel size, so a layer needs no scaling of its own", () => {
+  it("sizes the stage to the zoomed image and only translates it, so no layer is scaled by a transform", () => {
     withLayout();
     const { container } = render(<Harness />);
     const stage = container.querySelector("[data-stage]") as HTMLElement;
-    expect(stage.style.width).toBe("1280px");
-    expect(stage.style.height).toBe("1024px");
-    expect(stage.style.transform).toMatch(/^translate\(-?[\d.]+px, -?[\d.]+px\) scale\([\d.]+\)$/);
+    const { scale } = probe();
+    expect(Number.parseFloat(stage.style.width)).toBeCloseTo(1280 * scale, 6);
+    expect(Number.parseFloat(stage.style.height)).toBeCloseTo(1024 * scale, 6);
+    expect(stage.style.transform).toMatch(/^translate\(-?[\d.]+px, -?[\d.]+px\)$/);
   });
 
   it("opens at 1:1 when the image fits, and at fit when it does not", () => {
@@ -551,39 +552,48 @@ describe("ImageStage — gestures and keys", () => {
 });
 
 describe("ImageStage — will-change while the view moves", () => {
-  it("sets will-change: transform and data-moving on a view change, and clears them once it settles", () => {
+  it("sets will-change: transform while the view only pans, never across a zoom, and clears it once it settles", () => {
     vi.useFakeTimers();
     try {
       withLayout();
       const { container, viewport } = renderWithStage();
       const box = container.querySelector("[data-stage]") as HTMLElement;
-      expect(box.style.willChange).toBe("transform");
+      // Opening: the scale changes from the unmeasured placeholder to the opening view.
+      expect(box.style.willChange).toBe("");
       expect(box.hasAttribute("data-moving")).toBe(true);
       act(() => {
-        vi.advanceTimersByTime(149);
+        vi.advanceTimersByTime(151);
       });
+      expect(box.hasAttribute("data-moving")).toBe(false);
+
+      // A zoom: moving, but the layer is not promoted (a promoted layer that resizes keeps stale tiles).
+      fireEvent.keyDown(viewport, { key: "1" });
+      expect(box.hasAttribute("data-moving")).toBe(true);
+      expect(box.style.willChange).toBe("");
+
+      // A pan promotes it, for 150 ms after the last step.
+      act(() => {
+        vi.advanceTimersByTime(151);
+      });
+      fireEvent.keyDown(viewport, { key: "ArrowLeft" });
       expect(box.style.willChange).toBe("transform");
       act(() => {
-        vi.advanceTimersByTime(2);
+        vi.advanceTimersByTime(100);
+      });
+      fireEvent.keyDown(viewport, { key: "ArrowLeft" });
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+      expect(box.style.willChange).toBe("transform");
+      // A zoom while promoted drops the hint at once.
+      fireEvent.keyDown(viewport, { key: "+" });
+      expect(box.style.willChange).toBe("");
+      fireEvent.keyDown(viewport, { key: "ArrowLeft" });
+      act(() => {
+        vi.advanceTimersByTime(151);
       });
       expect(box.style.willChange).toBe("");
       expect(box.hasAttribute("data-moving")).toBe(false);
-
-      fireEvent.keyDown(viewport, { key: "1" });
-      expect(box.style.willChange).toBe("transform");
-      // Another change before it settles restarts the wait.
-      act(() => {
-        vi.advanceTimersByTime(100);
-      });
-      fireEvent.keyDown(viewport, { key: "0" });
-      act(() => {
-        vi.advanceTimersByTime(100);
-      });
-      expect(box.style.willChange).toBe("transform");
-      act(() => {
-        vi.advanceTimersByTime(60);
-      });
-      expect(box.style.willChange).toBe("");
     } finally {
       vi.useRealTimers();
     }

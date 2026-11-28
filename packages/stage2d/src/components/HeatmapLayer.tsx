@@ -177,10 +177,11 @@ export function HeatmapLayer(props: HeatmapLayerProps) {
       }}
       className={cn("pointer-events-none absolute max-w-none select-none", className)}
       style={{
-        left: box.x + PIXEL_CENTRE,
-        top: box.y + PIXEL_CENTRE,
-        width: box.width,
-        height: box.height,
+        // Percentages of the stage box: its CSS size is the zoomed image, not the image.
+        left: `${((box.x + PIXEL_CENTRE) / stage.image.width) * 100}%`,
+        top: `${((box.y + PIXEL_CENTRE) / stage.image.height) * 100}%`,
+        width: `${(box.width / stage.image.width) * 100}%`,
+        height: `${(box.height / stage.image.height) * 100}%`,
         opacity,
         pointerEvents: "none",
         imageRendering: pixelated ? "pixelated" : undefined,
