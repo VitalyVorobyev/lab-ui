@@ -343,7 +343,10 @@ function RoiLayer({ selected, onSelect }: { selected: boolean; onSelect: () => v
   const stage = useStage();
   const [centre, setCentre] = useState<Point>({ x: 640, y: 512 });
   const half = 100;
-  const handle = stage.imageLength(16);
+  // The stage box is the zoomed image, so an HTML layer places itself in percentages of it and
+  // sizes marks in screen pixels.
+  const pct = (value: number, of: number) => `${(value / of) * 100}%`;
+  const at = { left: pct(centre.x + 0.5, stage.image.width), top: pct(centre.y + 0.5, stage.image.height) };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
     // The hand tool and a held space bar outrank the layer.
@@ -369,11 +372,11 @@ function RoiLayer({ selected, onSelect }: { selected: boolean; onSelect: () => v
         aria-hidden
         className="pointer-events-none absolute border-signal"
         style={{
-          left: centre.x + 0.5 - half,
-          top: centre.y + 0.5 - half,
-          width: 2 * half,
-          height: 2 * half,
-          borderWidth: stage.imageLength(selected ? 2 : 1),
+          left: pct(centre.x + 0.5 - half, stage.image.width),
+          top: pct(centre.y + 0.5 - half, stage.image.height),
+          width: pct(2 * half, stage.image.width),
+          height: pct(2 * half, stage.image.height),
+          borderWidth: selected ? 2 : 1,
           borderStyle: selected ? "solid" : "dashed",
         }}
       />
@@ -383,11 +386,11 @@ function RoiLayer({ selected, onSelect }: { selected: boolean; onSelect: () => v
         aria-pressed={selected}
         className="absolute cursor-move rounded-full border-white bg-signal"
         style={{
-          left: centre.x + 0.5 - handle / 2,
-          top: centre.y + 0.5 - handle / 2,
-          width: handle,
-          height: handle,
-          borderWidth: stage.imageLength(2),
+          ...at,
+          transform: "translate(-50%, -50%)",
+          width: 16,
+          height: 16,
+          borderWidth: 2,
         }}
         onPointerDown={onPointerDown}
         onDoubleClick={(event) => event.stopPropagation()}
