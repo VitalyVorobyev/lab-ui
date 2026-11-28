@@ -17,6 +17,12 @@ import { createContext, use, useId, useMemo, type ReactNode } from "react";
 import { byDensity, useDensity } from "./Density";
 import { cn } from "./cn";
 
+/** The `side` row: a label column and the control, centred on one line. */
+const SIDE_ROW = "grid min-w-0 grid-cols-[var(--field-label-w,8.5rem)_minmax(0,1fr)] items-center gap-x-3";
+
+/** Lines the description and the error up under the control of a `side` row. */
+const SIDE_UNDER = "ml-[calc(var(--field-label-w,8.5rem)+0.75rem)]";
+
 /** What a `Field` tells the control inside it: the ids that describe it, and whether it is invalid. */
 interface FieldControl {
   describedBy: string | undefined;
@@ -57,6 +63,7 @@ export function Field({
   required = false,
   annotation,
   as = "label",
+  layout = "top",
   className,
   children,
 }: {
@@ -75,6 +82,14 @@ export function Field({
    * `role="group"` named by `label`, for a set of radios or a segmented control.
    */
   as?: "label" | "group";
+  /**
+   * `top` (the default) puts the label above the control. `side` is the property-sheet row:
+   * the label in a fixed column on the left (one line, truncated, the full text in its
+   * `title`), the control on the right, the annotation after the label. The column's width
+   * is the CSS variable `--field-label-w` (default `8.5rem`), so a parent can set it once
+   * for every row. The description and the error line up under the control.
+   */
+  layout?: "top" | "side";
   /** Merged with the field's own classes through `cn`. */
   className?: string | undefined;
   /** The control. */
@@ -95,41 +110,59 @@ export function Field({
 
   const gap = byDensity(density, "gap-1.5", "gap-1");
 
-  const labelled = (
+  const side = layout === "side";
+  const labelText = (
+    <>
+      {label}
+      {required && (
+        <span className="ml-0.5 text-defect" title="Required">
+          *
+        </span>
+      )}
+    </>
+  );
+
+  const labelled = side ? (
+    <>
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className={cn("min-w-0 truncate font-medium text-fg", byDensity(density, "text-xs", "text-[11px]"))} title={label}>
+          {labelText}
+        </span>
+        {annotation && <span className="shrink-0 font-mono text-[11px] text-fg-subtle">{annotation}</span>}
+      </span>
+      <FieldContext value={control}>{children}</FieldContext>
+    </>
+  ) : (
     <>
       <span className="flex items-baseline gap-2">
-        <span className={cn("font-medium text-fg", byDensity(density, "text-xs", "text-[11px]"))}>
-          {label}
-          {required && (
-            <span className="ml-0.5 text-defect" title="Required">
-              *
-            </span>
-          )}
-        </span>
+        <span className={cn("font-medium text-fg", byDensity(density, "text-xs", "text-[11px]"))}>{labelText}</span>
         {annotation && <span className="ml-auto font-mono text-[11px] text-fg-subtle">{annotation}</span>}
       </span>
       <FieldContext value={control}>{children}</FieldContext>
     </>
   );
+  const rowClasses = side ? SIDE_ROW : cn("flex min-w-0 flex-col", gap);
+  const under = side ? SIDE_UNDER : undefined;
 
   return (
     <div
-      className={cn("flex min-w-0 flex-col", gap, className)}
+      className={cn("flex min-w-0 flex-col", side ? "gap-0.5" : gap, className)}
+      data-layout={side ? "side" : undefined}
       data-invalid={hasError ? "" : undefined}
       data-required={required ? "" : undefined}
       {...(as === "group" ? { role: "group", "aria-label": label, "aria-describedby": describedBy } : {})}
     >
       {/* The description and the error sit outside the <label>: inside it they would be read
           as part of the control's name as well as its description. */}
-      {as === "label" ? <label className={cn("flex min-w-0 flex-col", gap)}>{labelled}</label> : labelled}
+      {as === "label" ? <label className={rowClasses}>{labelled}</label> : side ? <div className={rowClasses}>{labelled}</div> : labelled}
 
       {description && (
-        <span id={descriptionId} className="text-xs leading-snug text-fg-muted">
+        <span id={descriptionId} className={cn("text-xs leading-snug text-fg-muted", under)}>
           {description}
         </span>
       )}
       {hasError && (
-        <span id={errorId} role="alert" className="text-xs leading-snug text-defect">
+        <span id={errorId} role="alert" className={cn("text-xs leading-snug text-defect", under)}>
           {error}
         </span>
       )}

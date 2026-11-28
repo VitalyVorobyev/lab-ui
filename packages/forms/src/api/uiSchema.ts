@@ -12,6 +12,14 @@ import type { ReactNode } from "react";
 
 import type { JsonSchema } from "./schemaNode";
 
+/**
+ * Where a field's label goes. `top` stacks the label over the control. `side` is the
+ * property-sheet row: the label in a fixed column on the left, the control on the right,
+ * about 32 px tall, with the description behind the hint icon. Objects, unions, tuples and
+ * lists keep their label above and span the full width either way.
+ */
+export type LabelPlacement = "top" | "side";
+
 /** A titled set of fields, rendered together. */
 export interface UiGroup {
   /** Stable id, used for keys and test hooks. */
@@ -28,6 +36,16 @@ export interface UiGroup {
   collapsible?: boolean | undefined;
   /** Whether a collapsible group starts open. Defaults to closed. */
   defaultOpen?: boolean | undefined;
+  /**
+   * Lay the group's fields out on one row, each with its label above its control, instead
+   * of the form's grid: for a few small numbers that read as one setting (rows × columns ×
+   * square size; iterations and tolerances). Give each field a short `label` in `fields`
+   * of the `UiSchema`. A row has no room for descriptions or range notes, so they are
+   * dropped, and a field that is not a leaf (an object, a list) should stay out of it.
+   */
+  inline?: boolean | undefined;
+  /** This group's label placement, over the form's. */
+  labelPlacement?: LabelPlacement | undefined;
   /** A line of explanation under the heading. */
   hint?: ReactNode;
 }
@@ -61,6 +79,17 @@ export interface FieldUi {
    * `{ brown_conrady5: "Brown-Conrady" }`.
    */
   enumLabels?: Record<string, string> | undefined;
+  /**
+   * For an object (or a union's variant): the order of its fields, by key. Keys not listed
+   * follow in schema order, and keys that do not exist are ignored. Use it where the
+   * schema's own order is not the one to read in (a schema whose keys arrive sorted).
+   */
+  order?: string[] | undefined;
+  /**
+   * For an object: lay its fields out on one row with their labels above, like a group's
+   * `inline`. The object keeps its frame and label.
+   */
+  inline?: boolean | undefined;
   /** Columns the field takes in the grid. Containers and lists default to the full row. */
   span?: 1 | 2 | undefined;
   /**
@@ -105,6 +134,23 @@ export interface UiSchema {
   groups?: UiGroup[] | undefined;
   /** Per-field presentation, by dot path. */
   fields?: Record<string, FieldUi> | undefined;
+  /**
+   * The order of the root object's ungrouped fields, by key. Keys not listed follow in
+   * schema order. (Fields inside a group follow the group's `fields`; a nested object's
+   * order is `FieldUi.order`.)
+   */
+  order?: string[] | undefined;
+  /**
+   * Where labels go, for the whole form: `top` (the default) or `side`. A group can
+   * override it, and so can the form's prop, which wins over this.
+   */
+  labelPlacement?: LabelPlacement | undefined;
+  /**
+   * Where descriptions go for every field the app did not say otherwise about (see
+   * `FieldUi.descriptionAs`). Defaults to `hint`, the same in both placements: a long
+   * description is a tooltip, never a line in the form.
+   */
+  descriptionAs?: "hint" | "inline" | "none" | undefined;
 }
 
 /** What `renderField` is given for a field. */
@@ -145,4 +191,20 @@ export function fieldUiAt(ui: UiSchema | undefined, path: string): FieldUi {
   const exact = table[path];
   if (general === undefined) return exact ?? NO_UI;
   return exact === undefined ? general : { ...general, ...exact };
+}
+
+/**
+ * Put the keys an app listed first, in its order, and the rest after them in their own.
+ *
+ * @param fields - Items with a `key`, in schema order.
+ * @param order - The keys to bring forward; unknown keys are ignored.
+ * @returns A new array when `order` changes anything, otherwise `fields` itself.
+ */
+export function orderFields<T extends { key: string }>(fields: T[], order: readonly string[] | undefined): T[] {
+  if (order === undefined || order.length === 0) return fields;
+  const rank = new Map<string, number>();
+  for (const key of order) if (!rank.has(key)) rank.set(key, rank.size);
+  const listed = fields.filter((field) => rank.has(field.key)).sort((a, b) => (rank.get(a.key) ?? 0) - (rank.get(b.key) ?? 0));
+  const rest = fields.filter((field) => !rank.has(field.key));
+  return [...listed, ...rest];
 }

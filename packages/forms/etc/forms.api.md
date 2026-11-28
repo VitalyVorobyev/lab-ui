@@ -95,9 +95,11 @@ export interface FieldUi {
     enumLabels?: Record<string, string> | undefined;
     hidden?: boolean | undefined;
     hint?: ReactNode;
+    inline?: boolean | undefined;
     label?: string | undefined;
     max?: number | undefined;
     min?: number | undefined;
+    order?: string[] | undefined;
     restoreDefaultOnClear?: boolean | undefined;
     span?: 1 | 2 | undefined;
     step?: number | undefined;
@@ -150,6 +152,9 @@ export interface JsonSchema {
     title?: string | undefined;
     type?: string | string[] | undefined;
 }
+
+// @public
+export type LabelPlacement = "top" | "side";
 
 // @public
 export function missingRequired(fields: FieldSpec[], values: RawValues): string[];
@@ -277,6 +282,7 @@ export interface SchemaValueFormProps {
     columns?: 1 | 2 | undefined;
     defaultValue?: unknown;
     disabled?: boolean | undefined;
+    labelPlacement?: LabelPlacement | undefined;
     messages?: FieldMessages | undefined;
     onValueChange?: ((next: unknown) => void) | undefined;
     ref?: Ref<HTMLDivElement> | undefined;
@@ -311,13 +317,18 @@ export interface UiGroup {
     fields: string[];
     hint?: ReactNode;
     id: string;
+    inline?: boolean | undefined;
+    labelPlacement?: LabelPlacement | undefined;
     title: string;
 }
 
 // @public
 export interface UiSchema {
+    descriptionAs?: "hint" | "inline" | "none" | undefined;
     fields?: Record<string, FieldUi> | undefined;
     groups?: UiGroup[] | undefined;
+    labelPlacement?: LabelPlacement | undefined;
+    order?: string[] | undefined;
 }
 
 // (No @packageDocumentation comment for this package)

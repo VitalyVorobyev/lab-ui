@@ -123,6 +123,11 @@ export function Markers({ markers, xScale, area }: { markers: readonly Marker[];
   );
 }
 
+/** The default readout format: whole numbers from 100 up, three significant digits below. */
+export function defaultFormat(value: number): string {
+  return Math.abs(value) >= 100 ? value.toFixed(0) : value.toPrecision(3);
+}
+
 /**
  * The pointer layer over the plot area: a crosshair and a value readout while hovering, the
  * external `cursor` otherwise, and clicks as picks.
@@ -135,7 +140,7 @@ export function PlotInteraction({
   cursor,
   onHover,
   onPick,
-  format = (value: number) => (Math.abs(value) >= 100 ? value.toFixed(0) : value.toPrecision(3)),
+  format = defaultFormat,
   xFormat,
 }: {
   xScale: Scale;

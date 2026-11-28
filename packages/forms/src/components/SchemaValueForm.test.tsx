@@ -970,3 +970,148 @@ describe("messages", () => {
     expect(screen.getByRole("button", { name: "Reset Max iters to baseline" })).toBeTruthy();
   });
 });
+
+/** The schema of a board and a solver, with keys in the alphabetical order a serialiser emits. */
+const DENSE: JsonSchema = {
+  type: "object",
+  required: ["board", "enabled", "max_iters", "tol", "name"],
+  properties: {
+    board: {
+      type: "object",
+      required: ["cols", "rows", "square"],
+      properties: {
+        cols: { type: "integer", minimum: 2, default: 9 },
+        rows: { type: "integer", minimum: 2, default: 6 },
+        square: { type: "number", minimum: 0, default: 25, "x-unit": "mm" },
+      },
+    },
+    enabled: { type: "boolean", description: "Turns the whole stage on." },
+    max_iters: { type: "integer", minimum: 1, default: 50, description: "Iteration cap.\n\nLong second paragraph." },
+    name: { type: "string" },
+    tol: { type: "number", minimum: 0, default: 1e-6 },
+  },
+};
+const DENSE_VALUE = { board: { cols: 9, rows: 6, square: 25 }, enabled: true, max_iters: 50, name: "a", tol: 1e-6 };
+
+const labelsInOrder = (container: HTMLElement) =>
+  Array.from(container.querySelectorAll("input")).map((input) => input.getAttribute("aria-label"));
+
+describe("field order", () => {
+  it("renders a group's fields in the listed order, not the schema's", () => {
+    const { container } = setup(DENSE, DENSE_VALUE, {
+      ui: { groups: [{ id: "g", title: "G", fields: ["tol", "max_iters", "name"] }] },
+    });
+    expect(labelsInOrder(container).slice(0, 3)).toEqual(["Tol", "Max iters", "Name"]);
+  });
+
+  it("orders the ungrouped root with `order`, the unlisted keys after in schema order", () => {
+    const { container } = setup(DENSE, DENSE_VALUE, { ui: { order: ["tol", "name"] } });
+    const labels = labelsInOrder(container);
+    expect(labels.indexOf("Tol")).toBeLessThan(labels.indexOf("Name"));
+    expect(labels.indexOf("Name")).toBeLessThan(labels.indexOf("Cols"));
+    expect(labels.indexOf("Cols")).toBeLessThan(labels.indexOf("Max iters"));
+  });
+
+  it("orders a nested object with the field's `order`", () => {
+    const { container } = setup(DENSE, DENSE_VALUE, { ui: { fields: { board: { order: ["rows", "cols"] } } } });
+    const labels = labelsInOrder(container);
+    expect(labels.indexOf("Rows")).toBeLessThan(labels.indexOf("Cols"));
+    expect(labels.indexOf("Cols")).toBeLessThan(labels.indexOf("Square"));
+  });
+});
+
+describe("label placement", () => {
+  const root = (container: HTMLElement) => container.firstElementChild as HTMLElement;
+
+  it("is top by default and side on request, from the prop or the ui", () => {
+    expect(root(setup(DENSE, DENSE_VALUE).container).dataset["labelPlacement"]).toBe("top");
+    cleanup();
+    expect(root(setup(DENSE, DENSE_VALUE, { labelPlacement: "side" }).container).dataset["labelPlacement"]).toBe("side");
+    cleanup();
+    expect(root(setup(DENSE, DENSE_VALUE, { ui: { labelPlacement: "side" } }).container).dataset["labelPlacement"]).toBe("side");
+    cleanup();
+    // The prop wins over the ui.
+    expect(
+      root(setup(DENSE, DENSE_VALUE, { labelPlacement: "top", ui: { labelPlacement: "side" } }).container).dataset["labelPlacement"],
+    ).toBe("top");
+  });
+
+  it("lays leaves as side rows with a truncated, titled label, and keeps objects framed", () => {
+    const { container } = setup(DENSE, DENSE_VALUE, { labelPlacement: "side" });
+    const rows = container.querySelectorAll("[data-layout='side']");
+    // max_iters, name, tol, board's three, and the boolean.
+    expect(rows.length).toBe(7);
+    const label = container.querySelector("[data-layout='side'] span[title='Max iters']");
+    expect(label?.classList.contains("truncate")).toBe(true);
+    expect(container.querySelector("fieldset legend")?.textContent).toBe("Board");
+  });
+
+  it("keeps controls named and editable in a side row, boolean included", () => {
+    const { last } = setup(DENSE, DENSE_VALUE, { labelPlacement: "side" });
+    typeNumber("Max iters", "20");
+    expect((last() as { max_iters: number }).max_iters).toBe(20);
+    fireEvent.click(screen.getByRole("switch", { name: "Enabled" }));
+    expect((last() as { enabled: boolean }).enabled).toBe(false);
+  });
+
+  it("gives a description as the hint, not as a line, in a side row", () => {
+    setup(DENSE, DENSE_VALUE, { labelPlacement: "side" });
+    expect(screen.getByRole("button", { name: "About Max iters" })).toBeTruthy();
+    expect(screen.queryByText("Iteration cap.")).toBeNull();
+  });
+
+  it("lets the ui's descriptionAs set the form's default, and a field override it", () => {
+    setup(DENSE, DENSE_VALUE, {
+      ui: { descriptionAs: "inline", fields: { enabled: { descriptionAs: "none" } } },
+    });
+    expect(screen.getByText("Iteration cap.")).toBeTruthy();
+    expect(screen.queryByText("Turns the whole stage on.")).toBeNull();
+  });
+
+  it("lets a group override the placement for its own fields", () => {
+    const { container } = setup(DENSE, DENSE_VALUE, {
+      ui: { groups: [{ id: "g", title: "Solver", fields: ["max_iters", "tol"], labelPlacement: "side" }] },
+    });
+    const section = container.querySelector("section") ?? container;
+    expect(section.querySelectorAll("[data-layout='side']").length).toBe(2);
+    // The ungrouped rest stays on top.
+    expect(container.querySelectorAll("[data-layout='side']").length).toBe(2);
+  });
+
+  it("works with one column and with two", () => {
+    for (const columns of [1, 2] as const) {
+      const { container } = setup(DENSE, DENSE_VALUE, { labelPlacement: "side", columns });
+      expect(root(container).dataset["columns"]).toBe(String(columns));
+      expect(container.querySelectorAll("[data-layout='side']").length).toBe(7);
+      cleanup();
+    }
+  });
+});
+
+describe("inline rows", () => {
+  it("puts a group's fields in one dense row, labelled from above, without hints", () => {
+    const { container } = setup(DENSE, DENSE_VALUE, {
+      labelPlacement: "side",
+      ui: { groups: [{ id: "g", title: "Solver", inline: true, fields: ["max_iters", "tol"] }] },
+    });
+    const row = screen.getByRole("spinbutton", { name: "Max iters" }).closest(".grid") as HTMLElement;
+    expect(row.className).toContain("auto-fit");
+    expect(row.contains(screen.getByRole("spinbutton", { name: "Tol" }))).toBe(true);
+    expect(row.querySelector("[data-layout='side']")).toBeNull();
+    expect(screen.queryByRole("button", { name: "About Max iters" })).toBeNull();
+    expect(container).toBeTruthy();
+  });
+
+  it("puts an object's fields on one row inside its frame with `inline`", () => {
+    const { last } = setup(DENSE, DENSE_VALUE, {
+      ui: { fields: { board: { inline: true, order: ["rows", "cols", "square"] } } },
+    });
+    const frame = screen.getByRole("group", { name: "Board" });
+    const row = screen.getByRole("spinbutton", { name: "Rows" }).closest(".grid") as HTMLElement;
+    expect(frame.contains(row)).toBe(true);
+    expect(row.className).toContain("auto-fit");
+    expect(Array.from(row.querySelectorAll("input")).map((input) => input.getAttribute("aria-label"))).toEqual(["Rows", "Cols", "Square"]);
+    typeNumber("Cols", "12");
+    expect((last() as { board: { cols: number } }).board.cols).toBe(12);
+  });
+});

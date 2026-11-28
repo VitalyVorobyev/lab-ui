@@ -35,6 +35,7 @@ export { Callout, type CalloutTone, Empty, ErrorBox, ProgressBar, Skeleton, Skel
 export { Field } from "./Field";
 export { HighlightedText, type HighlightedTextProps } from "./HighlightedText";
 export { findSpans, type HighlightKind, type HighlightRule, type HighlightSpan } from "./highlightSpans";
+export { IconButton, IconToggleGroup, type IconToggleGroupProps, type IconToggleItem } from "./IconButton";
 export { Input, NumberInput, controlClasses, inputClasses, useControlHeight, type NumberInputProps } from "./Input";
 export { Kbd } from "./Kbd";
 export { Listbox, type ListboxOption, type ListboxOptionState, type ListboxProps } from "./Listbox";

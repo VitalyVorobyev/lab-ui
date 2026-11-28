@@ -46,7 +46,12 @@ categories, where \`StackedBars\` reads better. Empty data is an empty frame, no
 
 **Accessibility**: the plot is \`role="img"\` named by \`label\`. The highlighted bin differs by colour
 only; put the value it stands for in \`footer\` or next to the chart. The pointer layer is a mouse and
-touch affordance and has no keyboard equivalent, so anything it reveals must also exist elsewhere.`,
+touch affordance and has no keyboard equivalent, so anything it reveals must also exist elsewhere.
+
+\`onThresholdChange\` makes the threshold draggable. It is controlled — move \`threshold\` to follow it —
+and the rule becomes a slider (\`role="slider"\`, a value text, Arrow keys step one bin, Page keys ten,
+Home and End jump to the ends), so the SVG is then a \`group\` rather than an \`img\`. \`thresholdDisabled\`
+freezes it; a string says why, as the rule's tooltip.`,
       },
     },
   },
@@ -162,5 +167,64 @@ export const LogY: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector("path[data-bars]")?.getAttribute("d")).not.toMatch(/NaN/);
+  },
+};
+
+function DraggableDemo({ disabled }: { disabled?: boolean | string }) {
+  const [threshold, setThreshold] = useState(0.41);
+  return (
+    <div className="flex max-w-xl flex-col gap-2">
+      <Histogram
+        label="Anomaly scores"
+        values={samples(7, 600, 0.3, 0.12)}
+        domain={[0, 1]}
+        bins={40}
+        xLabel="anomaly score"
+        variant="wide"
+        threshold={threshold}
+        onThresholdChange={setThreshold}
+        thresholdDisabled={disabled ?? false}
+      />
+      <output data-testid="threshold" className="font-mono text-xs">
+        {threshold.toFixed(3)}
+      </output>
+    </div>
+  );
+}
+
+/** The rule is a slider: drag it, or focus it and use the arrows (one bin = 0.025 here). */
+export const DraggableThreshold: Story = {
+  args: { values: [] },
+  render: () => <DraggableDemo />,
+  play: async ({ canvas, canvasElement }) => {
+    const slider = canvas.getByRole("slider", { name: "Threshold" });
+    await expect(slider).toHaveAttribute("aria-valuenow", "0.41");
+    slider.focus();
+    await fireEvent.keyDown(slider, { key: "ArrowRight" });
+    await waitFor(() => expect(canvas.getByTestId("threshold")).toHaveTextContent("0.435"));
+    await fireEvent.keyDown(slider, { key: "End" });
+    await waitFor(() => expect(canvas.getByTestId("threshold")).toHaveTextContent("1.000"));
+
+    // A drag to the middle of the plot moves it there.
+    const svg = canvasElement.querySelector("svg")!;
+    const target = svg.querySelector("[data-plot-target]");
+    const rect = (target ?? svg).getBoundingClientRect();
+    const handle = canvasElement.querySelector("[data-threshold-handle]")!;
+    await fireEvent.pointerDown(handle, { clientX: rect.right, clientY: rect.top + 10, pointerId: 1 });
+    await fireEvent.pointerMove(handle, { clientX: rect.left + rect.width / 2, clientY: rect.top + 10, pointerId: 1 });
+    await fireEvent.pointerUp(handle, { pointerId: 1 });
+    await waitFor(() => expect(Number(canvas.getByTestId("threshold").textContent)).toBeLessThan(0.95));
+  },
+};
+
+/** Frozen, with the reason on hover. */
+export const ThresholdDisabled: Story = {
+  args: { values: [] },
+  render: () => <DraggableDemo disabled="Locked by the saved model" />,
+  play: async ({ canvas }) => {
+    const slider = canvas.getByRole("slider", { name: "Threshold" });
+    await expect(slider).toHaveAttribute("aria-disabled", "true");
+    await fireEvent.keyDown(slider, { key: "ArrowRight" });
+    await expect(canvas.getByTestId("threshold")).toHaveTextContent("0.410");
   },
 };

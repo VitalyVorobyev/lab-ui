@@ -392,6 +392,124 @@ export const NarrowRail: Story = {
   },
 };
 
+/** The schema of a board and a solver, with the alphabetical key order a serialiser emits. */
+const SETTINGS: JsonSchema = {
+  type: "object",
+  required: ["board", "fix_k3", "max_iters", "name", "tol"],
+  properties: {
+    board: {
+      title: "Board",
+      type: "object",
+      required: ["cols", "rows", "square"],
+      properties: {
+        cols: { type: "integer", minimum: 2, default: 9 },
+        rows: { type: "integer", minimum: 2, default: 6 },
+        square: { type: "number", minimum: 0, default: 25, "x-unit": "mm", description: "Edge of one square." },
+      },
+    },
+    fix_k3: { type: "boolean", description: "Keep the third radial term at zero." },
+    max_iters: { type: "integer", minimum: 1, maximum: 500, default: 50, description: "Stops earlier when the cost stops changing." },
+    name: { type: "string", description: "Shown in the run list." },
+    tol: { type: "number", minimum: 0, default: 1e-6, description: "Relative change in cost that counts as converged." },
+  },
+};
+const SETTINGS_VALUE = { board: { cols: 9, rows: 6, square: 25 }, fix_k3: true, max_iters: 50, name: "Run A", tol: 1e-6 };
+
+/** Property-sheet rows: the label left, the control right, the description behind its hint. */
+export const SideLabels: Story = {
+  args: { schema: SETTINGS, value: SETTINGS_VALUE, labelPlacement: "side", columns: 1 },
+  render: (args) => (
+    <div className="max-w-md">
+      <Controlled {...args} />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    await expect(canvasElement.querySelector("[data-label-placement='side']")).not.toBeNull();
+    await expect(canvas.getByRole("spinbutton", { name: "Max iters" })).toBeVisible();
+    // The description is the hint, not a line.
+    await expect(canvas.queryByText("Stops earlier when the cost stops changing.")).toBeNull();
+    await expect(canvas.getByRole("button", { name: "About Max iters" })).toBeVisible();
+    await userEvent.click(canvas.getByRole("switch", { name: "Fix k3" }));
+    await expect(canvas.getByRole("switch", { name: "Fix k3" })).not.toBeChecked();
+  },
+};
+
+/** Side labels in two columns, compact density: a settings panel. */
+export const SideLabelsTwoColumns: Story = {
+  args: { schema: SETTINGS, value: SETTINGS_VALUE, labelPlacement: "side", columns: 2 },
+  render: (args) => (
+    <DensityProvider value="compact">
+      <Controlled {...args} />
+    </DensityProvider>
+  ),
+};
+
+/** The app's order wins over the schema's: groups follow `fields`, the rest follow `order`. */
+export const AppOrder: Story = {
+  args: {
+    schema: SETTINGS,
+    value: SETTINGS_VALUE,
+    labelPlacement: "side",
+    columns: 1,
+    ui: {
+      order: ["name"],
+      groups: [{ id: "solver", title: "Solver", fields: ["max_iters", "tol", "fix_k3"] }],
+      fields: { board: { order: ["rows", "cols", "square"] } },
+    },
+  },
+  play: async ({ canvas }) => {
+    const names = canvas.getAllByRole("spinbutton").map((input) => input.getAttribute("aria-label"));
+    await expect(names).toEqual(["Max iters", "Tol", "Rows", "Cols", "Square"]);
+  },
+};
+
+/** Several small numbers on one row: an object with `inline`, and a group with `inline`. */
+export const InlineRows: Story = {
+  args: {
+    schema: SETTINGS,
+    value: SETTINGS_VALUE,
+    labelPlacement: "side",
+    columns: 1,
+    ui: {
+      groups: [{ id: "stop", title: "Stop when", inline: true, fields: ["max_iters", "tol"] }],
+      fields: {
+        board: { inline: true, order: ["rows", "cols", "square"] },
+        max_iters: { label: "Iterations" },
+        tol: { label: "Tolerance" },
+        "board.square": { label: "Square" },
+      },
+    },
+  },
+  render: (args) => (
+    <div className="max-w-md">
+      <Controlled {...args} />
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    // The stories run without Tailwind, so the row is checked by structure, not by pixels.
+    const row = (name: string) => canvas.getByRole("spinbutton", { name }).closest(".grid") as HTMLElement;
+    await expect(row("Iterations")).toBe(row("Tolerance"));
+    await expect(row("Iterations").className).toContain("auto-fit");
+    await expect(row("Rows")).toBe(row("Cols"));
+    await expect(row("Rows")).toBe(row("Square"));
+  },
+};
+
+/** A group can pick its own placement: one side group inside a top-labelled form. */
+export const MixedPlacement: Story = {
+  args: {
+    schema: SETTINGS,
+    value: SETTINGS_VALUE,
+    columns: 1,
+    ui: { groups: [{ id: "solver", title: "Solver", fields: ["max_iters", "tol"], labelPlacement: "side" }] },
+  },
+  render: (args) => (
+    <div className="max-w-md">
+      <Controlled {...args} />
+    </div>
+  ),
+};
+
 /** Disabled: the value is shown, nothing can be edited. */
 export const Disabled: Story = {
   args: { schema: DETECTOR, value: DETECTOR_VALUE, ui: DETECTOR_UI, disabled: true },

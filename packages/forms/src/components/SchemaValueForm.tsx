@@ -10,14 +10,14 @@
  */
 
 import { Disclosure, Section, TooltipProvider, cn } from "@vitavision/ui";
-import { useMemo, useState, type Ref } from "react";
+import { useMemo, useState, type CSSProperties, type Ref } from "react";
 
 import type { JsonSchema } from "../api/schemaNode";
 import { defaultValueForSchema, fieldAt, shapeOf } from "../api/schemaValue";
-import { fieldUiAt, type RenderField, type UiGroup, type UiSchema } from "../api/uiSchema";
+import { fieldUiAt, type LabelPlacement, type RenderField, type UiGroup, type UiSchema } from "../api/uiSchema";
 import { changeCounts, diffPaths } from "../api/valueDiff";
 import { setAtPath } from "../api/valuePath";
-import { Grid } from "./valueForm/chrome";
+import { Grid, InlineRow } from "./valueForm/chrome";
 import { FormContext, useForm, type FieldMessage, type FormState } from "./valueForm/context";
 import { FieldNode, ObjectBody } from "./valueForm/nodes";
 
@@ -68,6 +68,15 @@ export interface SchemaValueFormProps {
   messages?: FieldMessages | undefined;
   /** `2` (the default) puts fields side by side from `sm:` up; `1` is one column, for a narrow rail. */
   columns?: 1 | 2 | undefined;
+  /**
+   * Where labels go: `top` (the default) stacks each label over its control; `side` is the
+   * property-sheet row, the label in a fixed column on the left (truncated, the full text
+   * in its `title`) and the control on the right, about 32 px tall, with the description
+   * behind the hint icon. Containers, unions, tuples and lists keep their label above
+   * either way. Wins over `ui.labelPlacement`; a group's own `labelPlacement` wins over
+   * both for its fields. Works with both `columns`.
+   */
+  labelPlacement?: LabelPlacement | undefined;
   /** Blocks every control. The value is still shown. */
   disabled?: boolean | undefined;
   /**
@@ -126,6 +135,7 @@ export function SchemaValueForm({
   messages,
   ui = NO_UI,
   columns = 2,
+  labelPlacement,
   disabled = false,
   renderField,
   className,
@@ -153,6 +163,8 @@ export function SchemaValueForm({
     ui,
     disabled,
     columns,
+    labelPlacement: labelPlacement ?? ui.labelPlacement ?? "top",
+    descriptionAs: ui.descriptionAs ?? "hint",
     renderField,
     claimed,
     baseline: compared,
@@ -169,7 +181,9 @@ export function SchemaValueForm({
         <div
           ref={ref}
           data-columns={columns}
+          data-label-placement={state.labelPlacement}
           data-disabled={disabled ? "" : undefined}
+          style={{ "--field-label-w": columns === 2 ? "7.5rem" : "9rem" } as CSSProperties}
           className={cn("flex min-w-0 flex-col gap-5", className)}
         >
           {formMessage !== undefined && (
@@ -195,7 +209,8 @@ export function SchemaValueForm({
 
 /** A `UiGroup`: its fields under a heading, folded away if the app said so. */
 function GroupBlock({ group }: { group: UiGroup }) {
-  const { schema, value, ui } = useForm();
+  const form = useForm();
+  const { schema, value, ui } = form;
   const fields = group.fields.flatMap((path) => {
     const info = fieldAt(schema, path, schema, value);
     if (info === undefined || fieldUiAt(ui, path).hidden === true) return [];
@@ -203,25 +218,25 @@ function GroupBlock({ group }: { group: UiGroup }) {
   });
   if (fields.length === 0) return null;
 
-  const body = (
-    <Grid>
-      {fields.map(({ path, info }) => (
-        <FieldNode key={path} path={path} name={path.split(".").at(-1) ?? path} node={info.schema} required={info.required} />
-      ))}
-    </Grid>
-  );
+  // The listed order is the rendered order: `fields` is rendered as given, never re-sorted by the schema.
+  const cells = fields.map(({ path, info }) => (
+    <FieldNode key={path} path={path} name={path.split(".").at(-1) ?? path} node={info.schema} required={info.required} />
+  ));
+  const body = group.inline === true ? <InlineRow>{cells}</InlineRow> : <Grid>{cells}</Grid>;
+  const scoped =
+    group.labelPlacement === undefined ? body : <FormContext value={{ ...form, labelPlacement: group.labelPlacement }}>{body}</FormContext>;
 
   if (group.collapsible === true) {
     return (
       <Disclosure summary={group.title} count={fields.length} defaultOpen={group.defaultOpen ?? false}>
         {group.hint !== undefined && <p className="mb-3 text-xs text-fg-muted">{group.hint}</p>}
-        {body}
+        {scoped}
       </Disclosure>
     );
   }
   return (
     <Section title={group.title} hint={group.hint}>
-      {body}
+      {scoped}
     </Section>
   );
 }
