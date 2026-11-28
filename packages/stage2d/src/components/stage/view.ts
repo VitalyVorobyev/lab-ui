@@ -1,8 +1,8 @@
 /**
  * The image ↔ screen transform, as pure arithmetic.
  *
- * One transform, in absolute units: the stage element is laid out at exactly the source
- * image's pixel size and carries `translate(tx, ty) scale(scale)` about its top-left corner,
+ * One transform, in absolute units: the stage element is `scale` times the source image's
+ * pixel size, laid out (not CSS-scaled) and translated by `(tx, ty)` at its top-left corner,
  * so an image point `p` lands at `p · scale + t` and nothing else participates. `scale` is
  * therefore *CSS pixels per image pixel* — `scale === 1` is 100%, and fit is whatever
  * `fitScale` returns for the current viewport, a value rather than a magic constant.
@@ -12,7 +12,7 @@
  * worked only while the frame's aspect ratio matched the image's, and the one consumer that
  * forgot to enforce that drew its overlays stretched against a letterboxed photograph — the
  * layers drifting apart on window resize, which is precisely the failure this replaces.
- * Laying the stage out at the image's own size removes the first scale entirely, so a child
+ * Sizing the stage from the image's own size removes the first scale entirely, so a child
  * `<svg viewBox="0 0 W H">` is registered with the photograph by construction.
  *
  * Every function here is pure and tested, because this is arithmetic that goes wrong in a
@@ -36,7 +36,7 @@
 
 import type { Point } from "../measureGeometry";
 
-/** A `translate(tx, ty) scale(scale)` about the stage's top-left corner. */
+/** A translation `(tx, ty)` of the stage's top-left corner and the image's size multiplier `scale`. */
 export interface StageView {
   /** CSS pixels per image pixel. `1` is 100%. */
   scale: number;

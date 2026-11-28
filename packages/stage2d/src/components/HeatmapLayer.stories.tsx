@@ -128,10 +128,10 @@ export const Default: Story = {
     await waitFor(() => expect(img).toHaveAttribute("data-ready"), RASTER_WAIT);
     await expect(ready).toHaveBeenCalled();
     // It covers the image 1:1: the image's top-left edge is (-0.5, -0.5) in image coordinates, CSS 0.
-    await expect(img.style.left).toBe("0px");
-    await expect(img.style.top).toBe("0px");
-    await expect(img.style.width).toBe("400px");
-    await expect(img.style.height).toBe("300px");
+    await expect(img.style.left).toBe("0%");
+    await expect(img.style.top).toBe("0%");
+    await expect(img.style.width).toBe("100%");
+    await expect(img.style.height).toBe("100%");
     await expect(img.style.opacity).toBe("0.75");
     await expect(img.src.startsWith("blob:")).toBe(true);
     // 400 px over 128 heatmap pixels at 1x: 3 CSS px per cell, smooth.
@@ -176,7 +176,7 @@ export const Placed: Story = {
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(heatmap(canvasElement)).not.toBeNull(), RASTER_WAIT);
     const img = heatmap(canvasElement)!;
-    await expect([img.style.left, img.style.top, img.style.width, img.style.height]).toEqual(["100px", "60px", "200px", "150px"]);
+    await expect([img.style.left, img.style.top, img.style.width, img.style.height]).toEqual(["25%", "20%", "50%", "50%"]);
   },
 };
 
