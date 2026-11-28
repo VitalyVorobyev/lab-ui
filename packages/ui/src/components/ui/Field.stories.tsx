@@ -110,3 +110,35 @@ export const Compact: Story = {
     </DensityProvider>
   ),
 };
+
+/** The property-sheet row: label left in a fixed column, control right, one line each. */
+export const Side: Story = {
+  args: {
+    label: "Maximum iterations",
+    layout: "side",
+    annotation: "1–500",
+    description: "Stops earlier when the cost stops changing.",
+    children: <NumberInput min={1} max={500} defaultValue={50} />,
+  },
+  render: (args) => (
+    <div className="flex max-w-md flex-col gap-1.5">
+      <Field {...args} />
+      <Field label="A label far too long to fit in its column" layout="side" required>
+        <Input defaultValue="truncated, with a title" />
+      </Field>
+      <Field label="Error" layout="side" error="Must be odd.">
+        <NumberInput defaultValue={4} />
+      </Field>
+      <Field label="Mode" layout="side" as="group">
+        <Input aria-label="Mode" defaultValue="group" />
+      </Field>
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    const input = canvas.getByRole("spinbutton", { name: /Maximum iterations/ });
+    await expect(input).toHaveAccessibleDescription("Stops earlier when the cost stops changing.");
+    const long = canvas.getByText("A label far too long to fit in its column");
+    await expect(long).toHaveAttribute("title", "A label far too long to fit in its column");
+    await expect(long.closest("[data-layout='side']")).not.toBeNull();
+  },
+};

@@ -47,6 +47,6 @@ export {
   type SchemaShape,
   type TaggedVariant,
 } from "./api/schemaValue";
-export type { FieldUi, FieldWidget, RenderField, RenderFieldContext, UiGroup, UiSchema } from "./api/uiSchema";
+export type { FieldUi, FieldWidget, LabelPlacement, RenderField, RenderFieldContext, UiGroup, UiSchema } from "./api/uiSchema";
 export { diffPaths } from "./api/valueDiff";
 export { getAtPath, setAtPath } from "./api/valuePath";

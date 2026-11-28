@@ -13,9 +13,9 @@ import { use, type ReactNode } from "react";
 import { firstParagraph } from "../../api/firstParagraph";
 import { labelFor, resolveSchema, type JsonSchema } from "../../api/schemaNode";
 import { activeExternal, activeTagged, seedNotNull, seedVariant, shapeOf, type FieldInfo, type SchemaShape } from "../../api/schemaValue";
-import { fieldUiAt } from "../../api/uiSchema";
+import { fieldUiAt, orderFields } from "../../api/uiSchema";
 import { getAtPath, joinPath } from "../../api/valuePath";
-import { Grid, spanClass, useChrome, type FieldMeta } from "./chrome";
+import { Grid, InlineRow, spanClass, useChrome, type FieldMeta } from "./chrome";
 import { ErrorText, useFieldExtras, withNotes } from "./changes";
 import { Chooser, BooleanLeaf, EnumLeaf, JsonLeaf, NumberLeaf, StringListLeaf, TextLeaf } from "./leaves";
 import { DenseContext, useForm } from "./context";
@@ -145,15 +145,15 @@ function useVisible(path: string, fields: FieldInfo[]): FieldInfo[] {
  */
 export function ObjectBody({ path, fields }: { path: string; fields: FieldInfo[] }) {
   const visible = useVisible(path, fields);
+  const form = useForm();
   if (visible.length === 0) return null;
 
-  return (
-    <Grid>
-      {visible.map((field) => (
-        <FieldNode key={field.key} path={joinPath(path, field.key)} name={field.key} node={field.schema} required={field.required} />
-      ))}
-    </Grid>
-  );
+  const own = path === "" ? undefined : fieldUiAt(form.ui, path);
+  const cells = orderFields(visible, path === "" ? form.ui.order : own?.order).map((field) => (
+    <FieldNode key={field.key} path={joinPath(path, field.key)} name={field.key} node={field.schema} required={field.required} />
+  ));
+  // `inline` is for an object's own fields; the root has the groups' `inline` instead.
+  return own?.inline === true ? <InlineRow>{cells}</InlineRow> : <Grid>{cells}</Grid>;
 }
 
 /** The frame of a composite field: its label and hint over its content. `bare` drops the frame. */

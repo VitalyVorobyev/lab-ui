@@ -123,6 +123,12 @@ export interface FrameProps {
   className?: string | undefined;
   /** For `fluid`: the measured size (see {@link useFluidSize}). */
   size?: { width: number; height: number } | undefined;
+  /**
+   * The plot holds focusable controls (a draggable threshold). The SVG is then a
+   * `role="group"` named by `label` instead of an `img`, whose children assistive
+   * technology would otherwise hide.
+   */
+  interactive?: boolean | undefined;
   /** A ref to the outer `<figure>`, e.g. {@link useFluidSize}'s measuring ref. */
   figureRef?: Ref<HTMLElement> | undefined;
 }
@@ -149,6 +155,7 @@ export function Frame({
   className,
   size,
   figureRef,
+  interactive = false,
 }: FrameProps) {
   const horizontal = xScale.ticks(xTicks);
   const vertical = yScale.ticks(yTicks);
@@ -157,7 +164,7 @@ export function Frame({
 
   return (
     <figure ref={figureRef} className={cn("flex flex-col gap-1 text-fg-muted", className)}>
-      <svg role="img" aria-label={label} viewBox={`0 0 ${PLOT.width} ${PLOT.height}`} className="w-full">
+      <svg role={interactive ? "group" : "img"} aria-label={label} viewBox={`0 0 ${PLOT.width} ${PLOT.height}`} className="w-full">
         {vertical.map((tick) => {
           const y = yScale.project(tick.value);
           return (

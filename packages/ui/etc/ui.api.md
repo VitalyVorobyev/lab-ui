@@ -255,6 +255,7 @@ export function Field(input: {
     required?: boolean | undefined;
     annotation?: ReactNode;
     as?: "label" | "group";
+    layout?: "top" | "side";
     className?: string | undefined;
     children: ReactNode;
 }): JSX.Element;
@@ -297,6 +298,44 @@ export interface HighlightSpan {
     kind: HighlightKind;
     label?: string | undefined;
     start: number;
+}
+
+// @public
+export function IconButton(input: Omit<ComponentProps<"button">, "children" | "title" | "aria-label" | "aria-pressed"> & {
+    label: string;
+    icon: ReactNode;
+    hint?: ReactNode;
+    shortcut?: string | undefined;
+    pressed?: boolean | undefined;
+    variant?: ButtonVariant | undefined;
+    size?: ButtonSize | undefined;
+}): JSX.Element;
+
+// @public
+export function IconToggleGroup(props: IconToggleGroupProps): JSX.Element;
+
+// Warning: (ae-forgotten-export) The symbol "GroupCommon" needs to be exported by the entry point index.d.ts
+//
+// @public
+export type IconToggleGroupProps = GroupCommon & ({
+    type?: "single" | undefined;
+    value?: string | undefined;
+    defaultValue?: string | undefined;
+    onValueChange?: ((value: string) => void) | undefined;
+} | {
+    type: "multiple";
+    value?: readonly string[] | undefined;
+    defaultValue?: readonly string[] | undefined;
+    onValueChange?: ((value: string[]) => void) | undefined;
+});
+
+// @public
+export interface IconToggleItem {
+    disabled?: boolean | undefined;
+    icon: ReactNode;
+    label: string;
+    shortcut?: string | undefined;
+    value: string;
 }
 
 // @public

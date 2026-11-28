@@ -139,6 +139,7 @@ export interface FrameProps {
     className?: string | undefined;
     figureRef?: Ref<HTMLElement> | undefined;
     footer?: ReactNode;
+    interactive?: boolean | undefined;
     label: string;
     size?: {
         width: number;
@@ -174,7 +175,10 @@ export interface HistogramOptions extends InteractionProps {
     height?: number | undefined;
     label: string;
     logY?: boolean | undefined;
+    onThresholdChange?: ((x: number) => void) | undefined;
     threshold?: number | undefined;
+    thresholdDisabled?: boolean | string | undefined;
+    thresholdLabel?: string | undefined;
     unit?: string | undefined;
     variant?: Variant | undefined;
     xLabel?: string | undefined;

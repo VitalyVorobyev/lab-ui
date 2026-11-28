@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fieldUiAt } from "./uiSchema";
+import { fieldUiAt, orderFields } from "./uiSchema";
 
 describe("fieldUiAt", () => {
   it("says nothing by default", () => {
@@ -25,5 +25,23 @@ describe("fieldUiAt", () => {
     const ui = { fields: { "a.*": { label: "Any", unit: "px" }, "a.0": { label: "First" } } };
     expect(fieldUiAt(ui, "a.0")).toEqual({ label: "First", unit: "px" });
     expect(fieldUiAt(ui, "a.1")).toEqual({ label: "Any", unit: "px" });
+  });
+});
+
+describe("orderFields", () => {
+  const fields = ["a", "b", "c", "d"].map((key) => ({ key }));
+  const keys = (list: { key: string }[]) => list.map((field) => field.key);
+
+  it("brings the listed keys forward in the listed order, the rest after in schema order", () => {
+    expect(keys(orderFields(fields, ["c", "a"]))).toEqual(["c", "a", "b", "d"]);
+  });
+
+  it("ignores unknown and repeated keys", () => {
+    expect(keys(orderFields(fields, ["x", "d", "d", "b"]))).toEqual(["d", "b", "a", "c"]);
+  });
+
+  it("hands back the same array when there is nothing to do", () => {
+    expect(orderFields(fields, undefined)).toBe(fields);
+    expect(orderFields(fields, [])).toBe(fields);
   });
 });

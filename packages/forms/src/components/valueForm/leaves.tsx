@@ -27,7 +27,7 @@ import type { EnumOption } from "../../api/schemaValue";
 import { defaultValueForSchema } from "../../api/schemaValue";
 import { getAtPath } from "../../api/valuePath";
 import type { FieldWidget } from "../../api/uiSchema";
-import { useChrome, spanClass, type FieldMeta } from "./chrome";
+import { useChrome, usePlacement, spanClass, type FieldMeta } from "./chrome";
 import { ErrorText, useFieldExtras, withNotes } from "./changes";
 import { DenseContext, useForm } from "./context";
 
@@ -55,6 +55,7 @@ export function NumberLeaf({ meta }: { meta: FieldMeta }) {
   const value = getAtPath(form.value, meta.path);
   const spec = numberSpec(meta.schema, meta.ui);
   const chrome = useChrome(meta, rangeText(spec));
+  const placement = usePlacement();
   const extras = useFieldExtras(meta);
   const [error, setError] = useState<string | undefined>();
 
@@ -77,6 +78,7 @@ export function NumberLeaf({ meta }: { meta: FieldMeta }) {
 
   return (
     <Field
+      layout={placement}
       label={meta.label}
       required={marked(meta)}
       annotation={chrome.annotation}
@@ -115,11 +117,13 @@ export function TextLeaf({ meta }: { meta: FieldMeta }) {
   const form = useForm();
   const value = getAtPath(form.value, meta.path);
   const chrome = useChrome(meta);
+  const placement = usePlacement();
   const extras = useFieldExtras(meta);
   const fallback = meta.schema.default;
 
   return (
     <Field
+      layout={placement}
       label={meta.label}
       required={marked(meta)}
       annotation={chrome.annotation}
@@ -189,6 +193,7 @@ export function EnumLeaf({ meta, options }: { meta: FieldMeta; options: EnumOpti
   const dense = use(DenseContext);
   const value = getAtPath(form.value, meta.path);
   const chrome = useChrome(meta);
+  const placement = usePlacement();
   const extras = useFieldExtras(meta);
 
   const shown = options.map((option) => ({
@@ -212,6 +217,7 @@ export function EnumLeaf({ meta, options }: { meta: FieldMeta; options: EnumOpti
 
   return (
     <Field
+      layout={placement}
       as="group"
       label={meta.label}
       required={marked(meta)}
@@ -240,26 +246,62 @@ export function EnumLeaf({ meta, options }: { meta: FieldMeta; options: EnumOpti
   );
 }
 
-/** A boolean: a switch (the default) or a checkbox. */
+/**
+ * A boolean: a switch (the default) or a checkbox. In a side placement it is a property
+ * row: the label in the label column, the control right of it, the notes under the control.
+ */
 export function BooleanLeaf({ meta }: { meta: FieldMeta }) {
   const form = useForm();
   const value = getAtPath(form.value, meta.path);
   const chrome = useChrome(meta);
   const extras = useFieldExtras(meta);
+  const side = usePlacement() === "side";
+  const notes = withNotes(withNotes(chrome.description, extras.error ? <ErrorText text={extras.error} /> : undefined), extras.notes);
   const props = {
     checked: value === true,
     onCheckedChange: (next: boolean) => form.setValue(meta.path, next),
-    label: meta.label,
-    description: withNotes(withNotes(chrome.description, extras.error ? <ErrorText text={extras.error} /> : undefined), extras.notes),
     disabled: form.disabled,
   };
 
+  if (side) {
+    // The visible label sits in the label column; the control keeps the name for assistive technology.
+    const named = <span className="sr-only">{meta.label}</span>;
+    return (
+      <div
+        data-layout="side"
+        className={cn(
+          "grid min-w-0 grid-cols-[var(--field-label-w,8.5rem)_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5",
+          spanClass(form.columns, meta.ui, 1),
+          extras.className,
+        )}
+      >
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="min-w-0 truncate text-xs font-medium text-fg" title={meta.label}>
+            {meta.label}
+          </span>
+          {chrome.hint}
+        </span>
+        {meta.ui.widget === "checkbox" ? (
+          <Checkbox {...props} aria-label={meta.label} className="justify-self-start" />
+        ) : (
+          <Switch {...props} label={named} className="justify-self-start" />
+        )}
+        {present(notes) && <div className="col-start-2 text-xs leading-snug text-fg-muted">{notes}</div>}
+      </div>
+    );
+  }
+
+  const rich = { ...props, label: meta.label, description: notes };
   return (
     <div className={cn("flex min-w-0 items-start gap-1.5", spanClass(form.columns, meta.ui, 1), extras.className)}>
-      {meta.ui.widget === "checkbox" ? <Checkbox {...props} /> : <Switch {...props} />}
+      {meta.ui.widget === "checkbox" ? <Checkbox {...rich} /> : <Switch {...rich} />}
       {chrome.hint !== null && <span className="mt-0.5">{chrome.hint}</span>}
     </div>
   );
+}
+
+function present(node: ReactNode): boolean {
+  return node !== undefined && node !== null && node !== false && node !== "";
 }
 
 function pretty(value: unknown): string {

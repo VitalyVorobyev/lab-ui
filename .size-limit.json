@@ -2,7 +2,7 @@
   {
     "name": "@vitavision/ui",
     "path": "packages/ui/dist/index.js",
-    "limit": "15 kB",
+    "limit": "15.8 kB",
     "import": "*",
     "ignore": [
       "@radix-ui/react-checkbox",
@@ -27,12 +27,12 @@
     "path": "packages/forms/dist/index.js",
     "import": "*",
     "ignore": ["@vitavision/ui", "react", "react-dom", "react/jsx-runtime"],
-    "limit": "9.4 kB"
+    "limit": "9.9 kB"
   },
   {
     "name": "@vitavision/charts",
     "path": "packages/charts/dist/index.js",
-    "limit": "8.75 kB",
+    "limit": "9.4 kB",
     "import": "*",
     "ignore": ["@vitavision/ui", "react", "react-dom", "react/jsx-runtime"]
   },

@@ -1,5 +1,5 @@
-import { render } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { Histogram } from "./Histogram";
 
@@ -96,5 +96,67 @@ describe("Histogram", () => {
     plain.unmount();
     const live = render(<Histogram label="h" values={[1, 2]} onPick={() => undefined} />);
     expect(live.container.querySelector("[data-plot-target]")).toBeTruthy();
+  });
+});
+
+describe("Histogram draggable threshold", () => {
+  const props = { label: "h", counts: [1, 2, 3, 4], domain: [0, 8] as [number, number], threshold: 4 };
+
+  it("is a slider with a value and a text, and the chart becomes a group", () => {
+    const { getByRole, queryByRole } = render(<Histogram {...props} unit="DN" onThresholdChange={() => {}} />);
+    const slider = getByRole("slider", { name: "Threshold" });
+    expect(slider.getAttribute("aria-valuenow")).toBe("4");
+    expect(slider.getAttribute("aria-valuemin")).toBe("0");
+    expect(slider.getAttribute("aria-valuemax")).toBe("8");
+    expect(slider.getAttribute("aria-valuetext")).toBe("4.00 DN");
+    expect(getByRole("group", { name: "h" })).toBeTruthy();
+    expect(queryByRole("img")).toBeNull();
+  });
+
+  it("stays a plain rule inside an img without the callback", () => {
+    const { queryByRole, container } = render(<Histogram {...props} />);
+    expect(queryByRole("slider")).toBeNull();
+    expect(queryByRole("img")).toBeTruthy();
+    expect(container.querySelectorAll("line[data-threshold]")).toHaveLength(1);
+  });
+
+  it("is not draggable without a threshold", () => {
+    const { queryByRole } = render(<Histogram {...props} threshold={undefined} onThresholdChange={() => {}} />);
+    expect(queryByRole("slider")).toBeNull();
+  });
+
+  it("steps one bin with the arrows, ten with the page keys, and clamps to the domain", () => {
+    const onChange = vi.fn();
+    const { getByRole } = render(<Histogram {...props} onThresholdChange={onChange} />);
+    const slider = getByRole("slider");
+    // 8 / 4 bins = 2 per bin.
+    fireEvent.keyDown(slider, { key: "ArrowRight" });
+    expect(onChange).toHaveBeenLastCalledWith(6);
+    fireEvent.keyDown(slider, { key: "ArrowLeft" });
+    expect(onChange).toHaveBeenLastCalledWith(2);
+    fireEvent.keyDown(slider, { key: "PageUp" });
+    expect(onChange).toHaveBeenLastCalledWith(8);
+    fireEvent.keyDown(slider, { key: "PageDown" });
+    expect(onChange).toHaveBeenLastCalledWith(0);
+    fireEvent.keyDown(slider, { key: "Home" });
+    expect(onChange).toHaveBeenLastCalledWith(0);
+    fireEvent.keyDown(slider, { key: "End" });
+    expect(onChange).toHaveBeenLastCalledWith(8);
+    onChange.mockClear();
+    fireEvent.keyDown(slider, { key: "a" });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("does nothing while disabled, and shows the reason", () => {
+    const onChange = vi.fn();
+    const { getByRole, container } = render(
+      <Histogram {...props} onThresholdChange={onChange} thresholdDisabled="Locked by the saved model" />,
+    );
+    const slider = getByRole("slider");
+    expect(slider.getAttribute("aria-disabled")).toBe("true");
+    expect(slider.getAttribute("tabindex")).toBe("-1");
+    expect(container.querySelector("[data-threshold-handle] title")?.textContent).toBe("Locked by the saved model");
+    fireEvent.keyDown(slider, { key: "ArrowRight" });
+    expect(onChange).not.toHaveBeenCalled();
   });
 });

@@ -8,7 +8,7 @@
 import { createContext, use } from "react";
 
 import type { JsonSchema } from "../../api/schemaNode";
-import type { RenderField, UiSchema } from "../../api/uiSchema";
+import type { LabelPlacement, RenderField, UiSchema } from "../../api/uiSchema";
 
 /** A message the app attaches to a field, such as a backend's verdict on a value. */
 export interface FieldMessage {
@@ -46,6 +46,10 @@ export interface FormState {
   baseline: BaselineState | null;
   /** The app's messages, by dot path (`""` is the form as a whole). */
   messages: Readonly<Record<string, FieldMessage | string>> | undefined;
+  /** Where labels go here: the form's, or the enclosing group's. */
+  labelPlacement: LabelPlacement;
+  /** The form's default for where descriptions go. */
+  descriptionAs: "hint" | "inline" | "none";
   /** Paths a group has claimed, so the ungrouped remainder skips them. */
   claimed: ReadonlySet<string>;
 }
