@@ -4,12 +4,11 @@
  *
  * Paths are the ones `getAtPath` reads. A value and its baseline are compared structurally:
  * objects by key (a key missing on one side differs from a key present on the other, even
- * if the present value is `null`; an object present on one side only differs at each of its
- * leaves), arrays by index when they have the same length, and by
+ * if the present value is `null`), arrays by index when they have the same length, and by
  * the array as a whole when they do not (its elements have no shared identity to match).
  */
 
-import { joinPath } from "./valuePath";
+import { getAtPath, joinPath } from "./valuePath";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -32,20 +31,39 @@ export function diffPaths(current: unknown, baseline: unknown, path = ""): strin
       const inCurrent = Object.hasOwn(current, key);
       const inBaseline = Object.hasOwn(baseline, key);
       const child = joinPath(path, key);
-      if (inCurrent && inBaseline) return diffPaths(current[key], baseline[key], child);
-      // A block on one side only: its leaves differ, each at its own path, so a field the
-      // first edit created (an implicit block) is marked where it is, not only as the block.
-      const only = inCurrent ? current[key] : baseline[key];
-      if (isRecord(only) && Object.keys(only).length > 0) {
-        return inCurrent ? diffPaths(only, {}, child) : diffPaths({}, only, child);
-      }
-      return [child];
+      return inCurrent && inBaseline ? diffPaths(current[key], baseline[key], child) : [child];
     });
   }
   if (Array.isArray(current) && Array.isArray(baseline) && current.length === baseline.length) {
     return current.flatMap((entry, index) => diffPaths(entry, baseline[index], joinPath(path, String(index))));
   }
   return [path];
+}
+
+/**
+ * The leaves at which `current` differs from `baseline`: `diffPaths`, with an object that one
+ * side lacks taken apart into its leaves, so a form marks the field the first edit created
+ * (inside an implicit block) where it is, not only as the block. `diffPaths` keeps the block
+ * as one path: that is what a patch built from it writes (`block = null` removes it).
+ *
+ * @param current - The value.
+ * @param baseline - What it is compared with.
+ * @returns Each differing leaf once; an empty object one side lacks is one path of its own.
+ */
+export function changedLeaves(current: unknown, baseline: unknown): string[] {
+  return diffPaths(current, baseline).flatMap((path) => {
+    const now = getAtPath(current, path);
+    const was = getAtPath(baseline, path);
+    if (now === undefined) return leavesOf(was, path);
+    if (was === undefined) return leavesOf(now, path);
+    return [path];
+  });
+}
+
+/** The leaf paths of a value: a non-empty object's are its children's, anything else is a leaf. */
+function leavesOf(value: unknown, path: string): string[] {
+  if (!isRecord(value) || Object.keys(value).length === 0) return [path];
+  return Object.entries(value).flatMap(([key, child]) => leavesOf(child, joinPath(path, key)));
 }
 
 /**

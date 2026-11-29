@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { changeCounts, describeValue, diffPaths } from "./valueDiff";
+import { changeCounts, changedLeaves, describeValue, diffPaths } from "./valueDiff";
 
 const BASE = { solver: { max_iters: 50, loss: "None" }, fix: { k1: false, k2: false }, points: [1, 2, 3], note: null };
 
@@ -28,14 +28,6 @@ describe("diffPaths", () => {
     expect(diffPaths(without, BASE)).toEqual(["note"]);
     expect(diffPaths({ ...BASE, extra: 1 }, BASE)).toEqual(["extra"]);
     expect(diffPaths({ ...BASE, note: undefined }, BASE)).toEqual(["note"]);
-  });
-
-  it("names each leaf of a block that one side lacks", () => {
-    const { solver: _solver, ...without } = BASE;
-    expect(diffPaths({ ...BASE, detector: { corners: { min: 33 } } }, BASE)).toEqual(["detector.corners.min"]);
-    expect(diffPaths(without, BASE)).toEqual(Object.keys(BASE.solver).map((key) => `solver.${key}`));
-    // An empty block is still a difference of its own.
-    expect(diffPaths({ ...BASE, detector: {} }, BASE)).toEqual(["detector"]);
   });
 
   it("is one path when the values are different kinds", () => {
@@ -103,5 +95,19 @@ describe("describeValue", () => {
     expect(long).toHaveLength(40);
     expect(long.endsWith("…")).toBe(true);
     expect(describeValue("abcdef", 4)).toBe("abc…");
+  });
+});
+
+describe("changedLeaves", () => {
+  it("takes a block one side lacks apart into its leaves; diffPaths keeps it whole", () => {
+    const { solver: _solver, ...without } = BASE;
+    const added = { ...BASE, detector: { corners: { min: 33 } } };
+    expect(diffPaths(added, BASE)).toEqual(["detector"]);
+    expect(changedLeaves(added, BASE)).toEqual(["detector.corners.min"]);
+    expect(diffPaths(without, BASE)).toEqual(["solver"]);
+    expect(changedLeaves(without, BASE)).toEqual(Object.keys(BASE.solver).map((key) => `solver.${key}`));
+    // An empty block, and a leaf, stay one path each.
+    expect(changedLeaves({ ...BASE, detector: {} }, BASE)).toEqual(["detector"]);
+    expect(changedLeaves({ ...BASE, note: 1 }, BASE)).toEqual(["note"]);
   });
 });
