@@ -285,8 +285,14 @@ describe("closed sets", () => {
     required: ["mode", "level"],
   };
 
-  it("shows a few values as a strip, sets the chosen one, and explains the chosen one", () => {
-    const { last } = setup(MODE, { mode: "fast", level: 2 });
+  it("puts the chosen value's sentence in the hint, not under the strip", () => {
+    setup(MODE, { mode: "fast", level: 2 });
+    expect(screen.queryByText("Fewer passes.")).toBeNull();
+    expect(screen.getByRole("button", { name: /About Mode/ })).toBeTruthy();
+  });
+
+  it("shows a few values as a strip, sets the chosen one, and explains the chosen one inline when asked", () => {
+    const { last } = setup(MODE, { mode: "fast", level: 2 }, { ui: { descriptionAs: "inline" } });
     expect(screen.getByRole("radio", { name: "fast" })).toBeTruthy();
     expect(screen.getByText("Fewer passes.")).toBeTruthy();
 
@@ -356,7 +362,7 @@ describe("serde enums", () => {
   });
 
   it("edits a newtype variant as one value labelled by its tag", () => {
-    const { last } = setup(DETECTOR, defaultValueForSchema(DETECTOR));
+    const { last } = setup(DETECTOR, defaultValueForSchema(DETECTOR), { ui: { descriptionAs: "inline" } });
     expect(screen.getByText("Pick the threshold from the response histogram.")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("radio", { name: "Fixed" }));
@@ -858,20 +864,23 @@ describe("baseline", () => {
 
   it("marks nothing without a baseline, and nothing while the value equals it", () => {
     const none = setup(PLANAR, PLANAR_VALUE);
-    expect(none.container.querySelector("[data-change-note]")).toBeNull();
+    expect(none.container.querySelector("[data-changed]")).toBeNull();
     none.unmount();
     const same = setup(PLANAR, PLANAR_VALUE, { baseline: BASELINE });
-    expect(same.container.querySelector("[data-change-note]")).toBeNull();
+    expect(same.container.querySelector("[data-changed]")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Reset/ })).toBeNull();
   });
 
   it("marks a changed field, says what it was, and leaves its neighbours alone", () => {
     const { container } = setup(PLANAR, EDITED, { baseline: BASELINE });
-    const notes = [...container.querySelectorAll("[data-change-note]")].map((note) => note.textContent);
+    const resets = [...container.querySelectorAll("[data-reset]")].map((reset) => reset.getAttribute("data-was"));
     // The number and the model changed, and the block holding the number says so too.
-    expect(notes).toHaveLength(3);
-    expect(notes.some((text) => text?.includes("changed") && text.includes("was 50"))).toBe(true);
-    expect(notes.some((text) => text?.includes("was brown_conrady5"))).toBe(true);
+    expect(resets).toHaveLength(3);
+    expect(resets).toContain("50");
+    expect(resets).toContain("brown_conrady5");
+    expect(resets).toContain("1 change");
+    // The marks are a rule and a button in a reserved slot: no line is added under a control.
+    expect(container.querySelector("[data-change-note]")).toBeNull();
     expect(screen.getByRole("button", { name: "Reset Max iters to baseline" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Reset Verbosity to baseline" })).toBeNull();
   });
@@ -889,7 +898,11 @@ describe("baseline", () => {
     const { last, container } = setup(PLANAR, edited, { baseline: BASELINE });
     const fieldset = [...container.querySelectorAll("fieldset")].find((f) => f.querySelector("legend")?.textContent?.includes("Solver"))!;
     expect(fieldset.hasAttribute("data-changed")).toBe(true);
-    expect(within(fieldset as HTMLElement).getByText("2 changed")).toBeTruthy();
+    expect(
+      within(fieldset as HTMLElement)
+        .getByRole("button", { name: "Reset Solver to baseline" })
+        .getAttribute("data-was"),
+    ).toBe("2 changes");
     fireEvent.click(within(fieldset as HTMLElement).getByRole("button", { name: "Reset Solver to baseline" }));
     expect(last()).toEqual(PLANAR_VALUE);
   });
@@ -911,6 +924,19 @@ describe("baseline", () => {
   it("cannot reset a disabled form", () => {
     setup(PLANAR, EDITED, { baseline: BASELINE, disabled: true });
     expect(screen.getByRole("button", { name: "Reset Max iters to baseline" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("keeps a reset slot for every field, so a change moves no control", () => {
+    setup(PLANAR, EDITED, { baseline: BASELINE });
+    const cell = (name: string) => screen.getByRole("spinbutton", { name }).closest(".relative")!;
+    const changed = cell("Max iters");
+    const unchanged = cell("Verbosity");
+    expect(changed.hasAttribute("data-changed")).toBe(true);
+    expect(unchanged.hasAttribute("data-changed")).toBe(false);
+    // Changed or not, the cell is the control and a slot after it.
+    for (const c of [changed, unchanged]) expect(c.className).toContain("grid-cols-[minmax(0,1fr)_1.25rem]");
+    expect(changed.querySelector("[data-reset]")).not.toBeNull();
+    expect(unchanged.querySelector("[data-reset]")).toBeNull();
   });
 
   it("follows the baseline when it changes", () => {
@@ -1113,5 +1139,107 @@ describe("inline rows", () => {
     expect(Array.from(row.querySelectorAll("input")).map((input) => input.getAttribute("aria-label"))).toEqual(["Rows", "Cols", "Square"]);
     typeNumber("Cols", "12");
     expect((last() as { board: { cols: number } }).board.cols).toBe(12);
+  });
+});
+
+describe("the app's presentation of a manifest", () => {
+  const DATASET = dataset as unknown as JsonSchema;
+  const MANIFEST = {
+    version: 1,
+    topology: "planar_intrinsics",
+    cameras: [{ id: "cam0", images: { kind: "glob", pattern: "*.png" } }],
+    target: { kind: "chessboard", rows: 6, cols: 9, square_size_m: 0.025 },
+  };
+  const KEYS = Object.keys(DATASET.properties ?? {});
+  /** Every top-level field but `keep` hidden. */
+  const only = (keep: string[], fields: Record<string, object>) => ({
+    labelPlacement: "side" as const,
+    fields: { ...Object.fromEntries(KEYS.filter((key) => !keep.includes(key)).map((key) => [key, { hidden: true }])), ...fields },
+  });
+
+  it("shows a length stored in metres as millimetres, and stores what is typed in metres", () => {
+    const { last } = setup(DATASET, MANIFEST, {
+      ui: only(["target"], { "target.square_size_m": { label: "Square", scale: 1000, unit: "mm" } }),
+    });
+    expect(screen.getByRole<HTMLInputElement>("spinbutton", { name: "Square" }).value).toBe("25");
+    typeNumber("Square", "17.5");
+    expect((last() as typeof MANIFEST).target.square_size_m).toBe(0.0175);
+  });
+
+  describe("an implicit detector block with implied values", () => {
+    const ui = only(["detector"], {
+      detector: { presence: "implicit", frame: false },
+      "detector.chess_corners": { presence: "implicit", frame: false },
+      "detector.chess_corners.covariance": { hidden: true },
+      "detector.chess_corners.strategy": { implied: "chess", enumLabels: { chess: "ChESS", radon: "Radon" } },
+      "detector.chess_corners.threshold_value": { label: "Threshold", implied: 15 },
+      "detector.min_features_per_view": { label: "Min features", implied: 4 },
+    });
+
+    it("shows the fields of an absent block, with the values the detector will use", () => {
+      setup(DATASET, MANIFEST, { ui });
+      expect(screen.queryByRole("switch", { name: /Detector|Chess corners/ })).toBeNull();
+      expect(screen.getByRole<HTMLInputElement>("spinbutton", { name: "Threshold" }).placeholder).toBe("15");
+      expect(screen.getByRole<HTMLInputElement>("spinbutton", { name: "Min features" }).placeholder).toBe("4");
+      expect(screen.getByRole<HTMLInputElement>("radio", { name: "ChESS" }).checked).toBe(true);
+      expect(screen.queryByRole("radio", { name: "None" })).toBeNull();
+    });
+
+    it("creates the block on the first edit, and removes it with its last key", () => {
+      const { last } = setup(DATASET, MANIFEST, { ui });
+      const input = typeNumber("Threshold", "20");
+      expect((last() as { detector: unknown }).detector).toEqual({ chess_corners: { threshold_value: 20 } });
+      typeNumber("Threshold", "");
+      fireEvent.blur(input);
+      expect(last()).toEqual(MANIFEST);
+    });
+
+    it("writes a chosen option, and drops the key when the implied one is chosen again", () => {
+      const { last } = setup(DATASET, MANIFEST, { ui });
+      fireEvent.click(screen.getByRole("radio", { name: "Radon" }));
+      expect((last() as { detector: unknown }).detector).toEqual({ chess_corners: { strategy: "radon" } });
+      fireEvent.click(screen.getByRole("radio", { name: "ChESS" }));
+      expect(last()).toEqual(MANIFEST);
+    });
+  });
+
+  it("puts a frameless union's choice in the grid, and seeds a chosen variant from the app", () => {
+    const charuco = { kind: "charuco", rows: 8, cols: 11, square_size_m: 0.015, marker_size_m: 0.011, dictionary: "DICT_4X4_50" };
+    const { last, container } = setup(DATASET, MANIFEST, {
+      ui: only(["target"], {
+        target: {
+          frame: false,
+          widget: "segmented",
+          descriptionAs: "none",
+          enumLabels: { chessboard: "Chessboard", charuco: "ChArUco", puzzleboard: "PuzzleBoard", ringgrid: "Ring grid" },
+          seeds: { charuco },
+        },
+      }),
+    });
+    expect(container.querySelector("legend")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "ChArUco" }));
+    expect((last() as { target: unknown }).target).toEqual(charuco);
+    // A variant with no seed keeps the schema's.
+    fireEvent.click(screen.getByRole("radio", { name: "Ring grid" }));
+    expect((last() as { target: { kind: string } }).target.kind).toBe("ringgrid");
+  });
+
+  it("still says a frameless block's message", () => {
+    setup(DATASET, MANIFEST, {
+      ui: only(["target"], { target: { frame: false } }),
+      messages: { target: "chessboard requires rows >= 2" },
+    });
+    expect(screen.getByRole("alert").textContent).toBe("chessboard requires rows >= 2");
+  });
+
+  it("renders a group with no title without a heading", () => {
+    setup(DATASET, MANIFEST, { ui: { ...only(["target"], {}), groups: [{ id: "kind", fields: ["target"] }] } });
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.getByRole("spinbutton", { name: "Rows" })).toBeTruthy();
+  });
+
+  it("lines the rows of a nested block up with the sheet: a heading, no border", () => {
+    const { container } = setup(DATASET, { ...MANIFEST, detector: { chess_corners: {} } }, { ui: only(["detector"], {}) });
+    for (const fieldset of container.querySelectorAll("fieldset")) expect(fieldset.className).not.toContain("border");
   });
 });

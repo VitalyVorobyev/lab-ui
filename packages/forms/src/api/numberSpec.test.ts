@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkNumber, numberSpec, rangeText } from "./numberSpec";
+import { checkNumber, numberSpec, rangeText, toShown, toStored } from "./numberSpec";
 
 describe("numberSpec", () => {
   it("reads the schema's bounds, step and unit", () => {
@@ -66,5 +66,25 @@ describe("rangeText", () => {
     expect(rangeText(numberSpec({ type: "integer", minimum: 2, maximum: 64 }))).toBe("≥ 2, ≤ 64");
     expect(rangeText(numberSpec({ type: "number", exclusiveMinimum: 0, exclusiveMaximum: 1 }))).toBe("> 0, < 1");
     expect(rangeText(numberSpec({ type: "number" }))).toBeNull();
+  });
+});
+
+describe("scale", () => {
+  it("shows a stored value scaled, and stores a typed one unscaled, without binary noise", () => {
+    expect(toShown(0.0175, 1000)).toBe(17.5);
+    expect(toStored(17.5, 1000)).toBe(0.0175);
+    expect(toStored(25, 1000)).toBe(0.025);
+    expect(toShown(3, undefined)).toBe(3);
+    expect(toStored(3, 1)).toBe(3);
+  });
+
+  it("scales the schema's bounds and step, but not the app's own", () => {
+    const spec = numberSpec({ type: "number", exclusiveMinimum: 0, maximum: 2, multipleOf: 0.0005 }, { scale: 1000, unit: "mm" });
+    expect(spec).toMatchObject({ exclusiveMin: 0, max: 2000, step: 0.5, unit: "mm" });
+    expect(numberSpec({ type: "number", minimum: 0.001 }, { scale: 1000, min: 5 }).min).toBe(5);
+  });
+
+  it("lets a scaled integer field take fractions", () => {
+    expect(numberSpec({ type: "integer" }, { scale: 0.001 }).integer).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fieldUiAt, orderFields } from "./uiSchema";
+import { fieldUiAt, orderFields, pruneImplicit } from "./uiSchema";
 
 describe("fieldUiAt", () => {
   it("says nothing by default", () => {
@@ -43,5 +43,21 @@ describe("orderFields", () => {
   it("hands back the same array when there is nothing to do", () => {
     expect(orderFields(fields, undefined)).toBe(fields);
     expect(orderFields(fields, [])).toBe(fields);
+  });
+});
+
+describe("pruneImplicit", () => {
+  const ui = { fields: { detector: { presence: "implicit" as const }, "detector.chess": { presence: "implicit" as const } } };
+
+  it("removes the implicit blocks an edit left empty, the deepest first", () => {
+    expect(pruneImplicit({ a: 1, detector: { chess: {} } }, "detector.chess.threshold", ui)).toEqual({ a: 1 });
+  });
+
+  it("keeps a block that still holds a key, and one that is not implicit", () => {
+    const kept = { detector: { chess: {}, min: 4 } };
+    expect(pruneImplicit(kept, "detector.chess.threshold", ui)).toEqual({ detector: { min: 4 } });
+    const plain = { other: {} };
+    expect(pruneImplicit(plain, "other.x", ui)).toBe(plain);
+    expect(pruneImplicit(plain, "", ui)).toBe(plain);
   });
 });

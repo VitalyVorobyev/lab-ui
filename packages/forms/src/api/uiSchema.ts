@@ -11,6 +11,7 @@
 import type { ReactNode } from "react";
 
 import type { JsonSchema } from "./schemaNode";
+import { getAtPath, setAtPath } from "./valuePath";
 
 /**
  * Where a field's label goes. `top` stacks the label over the control. `side` is the
@@ -24,8 +25,11 @@ export type LabelPlacement = "top" | "side";
 export interface UiGroup {
   /** Stable id, used for keys and test hooks. */
   id: string;
-  /** The heading. */
-  title: string;
+  /**
+   * The heading. Left out, the group's fields sit in the form with no heading: for the one
+   * control a tab is about, which a heading would only repeat. A collapsible group needs one.
+   */
+  title?: string | undefined;
   /**
    * The fields in the group, as dot paths from the form's root: `threshold`, `solver`,
    * `solver.max_iters`. A path to an object brings its whole subtree; a path to a leaf
@@ -68,12 +72,49 @@ export interface FieldUi {
   widget?: FieldWidget | undefined;
   /** The unit written in the field, instead of the schema's `x-unit`. */
   unit?: string | undefined;
+  /**
+   * For a number: the factor from the stored value to the one shown, so a person reads and
+   * types the unit they think in. `scale: 1000, unit: "mm"` shows a length stored in metres
+   * as millimetres. The schema's bounds are scaled with it; `min`, `max` and `step` given
+   * here are in the shown unit. What is typed is divided back before it is stored, rounded
+   * to 12 significant digits so `25 mm` is stored as `0.025`, not `0.025000000000000001`.
+   */
+  scale?: number | undefined;
   /** Lower bound the control enforces, instead of the schema's `minimum`. */
   min?: number | undefined;
   /** Upper bound the control enforces, instead of the schema's `maximum`. */
   max?: number | undefined;
   /** Arrow-key step, instead of the schema's `multipleOf` (or 1 for an integer). */
   step?: number | undefined;
+  /**
+   * The value the consumer uses while the field is absent (or `null`): the effective default
+   * of an `Option` that means "the library's default". It is shown and never written: an
+   * empty number shows it as its placeholder, an enum or a union shows its option as the
+   * chosen one (and offers no "None"). Choosing that option on an optional field removes the
+   * key, since the consumer reads both the same way. Use it where the schema's `default` is
+   * `null` but the value it stands for is known.
+   */
+  implied?: unknown;
+  /**
+   * For an optional or nullable composite (an `Option<Struct>`, an `Option<Enum>` with
+   * data): `switch` (the default) puts it behind an on/off switch. `implicit` shows its
+   * fields as if it were set, for an option whose absence means "every field at its
+   * default": the first edit creates it, and once its last key is removed it is removed
+   * too, so an untouched value stays as it came.
+   */
+  presence?: "switch" | "implicit" | undefined;
+  /**
+   * For an object or a union: `false` drops its frame and label, so its fields (a union's
+   * variant choice first) sit in the surrounding grid. Use it when a group heading or a tab
+   * already names the value.
+   */
+  frame?: boolean | undefined;
+  /**
+   * For a union: the value it takes when a variant is chosen, by tag, instead of the seed
+   * the schema implies (zeros and empty strings). A seed is written as given; give it the
+   * union's tag for a tagged union. A variant without a seed keeps the schema's.
+   */
+  seeds?: Record<string, unknown> | undefined;
   /**
    * Labels for an enum's values and a union's variants, by value or tag:
    * `{ brown_conrady5: "Brown-Conrady" }`.
@@ -207,4 +248,28 @@ export function orderFields<T extends { key: string }>(fields: T[], order: reado
   const listed = fields.filter((field) => rank.has(field.key)).sort((a, b) => (rank.get(a.key) ?? 0) - (rank.get(b.key) ?? 0));
   const rest = fields.filter((field) => !rank.has(field.key));
   return [...listed, ...rest];
+}
+
+/**
+ * Drop each `presence: "implicit"` object on the way to `path` that an edit left empty, the
+ * deepest first, so clearing the last field of an implicit block removes the block rather
+ * than leaving `{}` behind.
+ *
+ * @param value - The root value after the edit.
+ * @param path - The dot path that was written.
+ * @param ui - The app's `UiSchema`.
+ * @returns `value` itself when nothing was pruned.
+ */
+export function pruneImplicit(value: unknown, path: string, ui: UiSchema): unknown {
+  const segments = path === "" ? [] : path.split(".");
+  let current = value;
+  for (let depth = segments.length - 1; depth >= 1; depth--) {
+    const parent = segments.slice(0, depth).join(".");
+    if (fieldUiAt(ui, parent).presence !== "implicit") continue;
+    const held = getAtPath(current, parent);
+    if (typeof held === "object" && held !== null && !Array.isArray(held) && Object.keys(held).length === 0) {
+      current = setAtPath(current, parent, undefined);
+    }
+  }
+  return current;
 }

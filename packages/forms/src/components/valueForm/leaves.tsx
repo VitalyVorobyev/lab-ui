@@ -21,14 +21,14 @@ import {
 import { use, useState, type ChangeEvent, type ReactNode } from "react";
 
 import { firstParagraph } from "../../api/firstParagraph";
-import { checkNumber, numberSpec, rangeText } from "../../api/numberSpec";
+import { checkNumber, numberSpec, rangeText, toShown, toStored } from "../../api/numberSpec";
 import { displayValue } from "../../api/schemaForm";
 import type { EnumOption } from "../../api/schemaValue";
 import { defaultValueForSchema } from "../../api/schemaValue";
 import { getAtPath } from "../../api/valuePath";
 import type { FieldWidget } from "../../api/uiSchema";
 import { useChrome, usePlacement, spanClass, type FieldMeta } from "./chrome";
-import { ErrorText, useFieldExtras, withNotes } from "./changes";
+import { ErrorText, Tracked, useFieldExtras, withNotes } from "./changes";
 import { DenseContext, useForm } from "./context";
 
 /** `required` as the marker shows it: a nullable field is never mandatory. */
@@ -40,13 +40,28 @@ function marked(meta: FieldMeta): boolean {
 const NULL_PLACEHOLDER = "none";
 
 /**
- * What an empty control shows: the schema default while the key is absent (that is the
- * value the consumer will use), `none` for an explicit `null` or a nullable field with no
- * non-null default.
+ * What an empty control shows: the app's implied value (what the consumer uses in its
+ * place), else the schema default while the key is absent (that is the value the consumer
+ * will use), else `none` for an explicit `null` or a nullable field with no non-null default.
  */
 function placeholderFor(meta: FieldMeta, value: unknown, fallback: string | undefined): string | undefined {
+  if (meta.ui.implied !== undefined && meta.ui.implied !== null) {
+    const implied = meta.ui.implied;
+    return typeof implied === "number" ? String(toShown(implied, meta.ui.scale)) : displayValue(implied);
+  }
   if (value === null) return meta.nullable ? NULL_PLACEHOLDER : fallback;
   return fallback ?? (meta.nullable ? NULL_PLACEHOLDER : undefined);
+}
+
+/**
+ * The field with the chosen option's sentence added to its hint, where descriptions are
+ * hints and the app gave no hint of its own: a line under a control would move what follows
+ * it each time the choice changes.
+ */
+export function explainedMeta(meta: FieldMeta, formMode: "hint" | "inline" | "none", sentence: string): FieldMeta {
+  if (sentence === "" || meta.ui.hint !== undefined || (meta.ui.descriptionAs ?? formMode) !== "hint") return meta;
+  const own = firstParagraph(meta.schema.description);
+  return { ...meta, ui: { ...meta.ui, hint: own === "" ? sentence : `${own} ${sentence}` } };
 }
 
 /** A number field: bounds, unit and a verdict on what was typed. */
@@ -60,7 +75,9 @@ export function NumberLeaf({ meta }: { meta: FieldMeta }) {
   const [error, setError] = useState<string | undefined>();
 
   const fallback = meta.schema.default;
-  const restore = meta.ui.restoreDefaultOnClear ?? true;
+  const scale = meta.ui.scale;
+  // With an implied value, an empty field already means it: clearing never writes it.
+  const restore = meta.ui.implied === undefined && (meta.ui.restoreDefaultOnClear ?? true);
   let onClear: (() => void) | undefined;
   if (meta.nullable && meta.ui.clearTo === "null") onClear = () => form.setValue(meta.path, null);
   else if (!meta.required) {
@@ -77,34 +94,35 @@ export function NumberLeaf({ meta }: { meta: FieldMeta }) {
   };
 
   return (
-    <Field
-      layout={placement}
-      label={meta.label}
-      required={marked(meta)}
-      annotation={chrome.annotation}
-      description={withNotes(chrome.description, extras.notes)}
-      error={error ?? extras.error}
-      className={cn(spanClass(form.columns, meta.ui, 1), extras.className)}
-    >
-      <NumberInput
-        aria-label={meta.label}
-        disabled={form.disabled}
-        placeholder={placeholderFor(meta, value, typeof fallback === "number" ? String(fallback) : undefined)}
-        value={typeof value === "number" ? value : null}
-        min={spec.min}
-        max={spec.max}
-        step={spec.step}
-        unit={spec.unit}
-        onChange={judge}
-        onBlur={() => setError(undefined)}
-        onValueChange={(next) => {
-          // The control already holds back what is out of `[min, max]`; the integer rule and
-          // the exclusive bounds are ours.
-          if (checkNumber(spec, next) === undefined) form.setValue(meta.path, next);
-        }}
-        onClear={onClear}
-      />
-    </Field>
+    <Tracked meta={meta} extras={extras} span={spanClass(form.columns, meta.ui, 1)} placement={placement}>
+      <Field
+        layout={placement}
+        label={meta.label}
+        required={marked(meta)}
+        annotation={chrome.annotation}
+        description={withNotes(chrome.description, extras.notes)}
+        error={error ?? extras.error}
+      >
+        <NumberInput
+          aria-label={meta.label}
+          disabled={form.disabled}
+          placeholder={placeholderFor(meta, value, typeof fallback === "number" ? String(toShown(fallback, scale)) : undefined)}
+          value={typeof value === "number" ? toShown(value, scale) : null}
+          min={spec.min}
+          max={spec.max}
+          step={spec.step}
+          unit={spec.unit}
+          onChange={judge}
+          onBlur={() => setError(undefined)}
+          onValueChange={(next) => {
+            // The control already holds back what is out of `[min, max]`; the integer rule and
+            // the exclusive bounds are ours.
+            if (checkNumber(spec, next) === undefined) form.setValue(meta.path, toStored(next, scale));
+          }}
+          onClear={onClear}
+        />
+      </Field>
+    </Tracked>
   );
 }
 
@@ -122,31 +140,32 @@ export function TextLeaf({ meta }: { meta: FieldMeta }) {
   const fallback = meta.schema.default;
 
   return (
-    <Field
-      layout={placement}
-      label={meta.label}
-      required={marked(meta)}
-      annotation={chrome.annotation}
-      description={withNotes(chrome.description, extras.notes)}
-      error={extras.error}
-      className={cn(spanClass(form.columns, meta.ui, 1), extras.className)}
-    >
-      <Input
-        className="font-mono"
-        autoComplete="off"
-        spellCheck={false}
-        aria-label={meta.label}
-        disabled={form.disabled}
-        placeholder={placeholderFor(meta, value, typeof fallback === "string" ? fallback : undefined)}
-        value={typeof value === "string" ? value : ""}
-        onChange={(event) => {
-          const text = event.currentTarget.value;
-          if (text !== "" || !meta.nullable) form.setValue(meta.path, text);
-          else if (meta.ui.clearTo === "null" || meta.required) form.setValue(meta.path, null);
-          else form.setValue(meta.path, undefined);
-        }}
-      />
-    </Field>
+    <Tracked meta={meta} extras={extras} span={spanClass(form.columns, meta.ui, 1)} placement={placement}>
+      <Field
+        layout={placement}
+        label={meta.label}
+        required={marked(meta)}
+        annotation={chrome.annotation}
+        description={withNotes(chrome.description, extras.notes)}
+        error={extras.error}
+      >
+        <Input
+          className="font-mono"
+          autoComplete="off"
+          spellCheck={false}
+          aria-label={meta.label}
+          disabled={form.disabled}
+          placeholder={placeholderFor(meta, value, typeof fallback === "string" ? fallback : undefined)}
+          value={typeof value === "string" ? value : ""}
+          onChange={(event) => {
+            const text = event.currentTarget.value;
+            if (text !== "" || !meta.nullable) form.setValue(meta.path, text);
+            else if (meta.ui.clearTo === "null" || meta.required) form.setValue(meta.path, null);
+            else form.setValue(meta.path, undefined);
+          }}
+        />
+      </Field>
+    </Tracked>
   );
 }
 
@@ -192,7 +211,6 @@ export function EnumLeaf({ meta, options }: { meta: FieldMeta; options: EnumOpti
   const form = useForm();
   const dense = use(DenseContext);
   const value = getAtPath(form.value, meta.path);
-  const chrome = useChrome(meta);
   const placement = usePlacement();
   const extras = useFieldExtras(meta);
 
@@ -200,49 +218,60 @@ export function EnumLeaf({ meta, options }: { meta: FieldMeta; options: EnumOpti
     value: String(option.value),
     label: meta.ui.enumLabels?.[String(option.value)] ?? option.label,
   }));
-  // An absent key is its schema default, so that is the option shown as chosen.
-  const selected = options.find((option) => option.value === (value === undefined ? meta.schema.default : value));
-  // The chosen variant's own sentence ("No distortion; no parameter block.") under the strip.
-  const explained = !dense && meta.ui.descriptionAs !== "none" ? firstParagraph(selected?.description) : "";
+  // An absent key is the app's implied value or the schema default, so that is the option
+  // shown as chosen; with an implied value, `null` means it too.
+  const implied = meta.ui.implied;
+  const effective = value === undefined ? (implied ?? meta.schema.default) : value === null && implied !== undefined ? implied : value;
+  const selected = options.find((option) => option.value === effective);
+  // The chosen option's own sentence ("No distortion; no parameter block.") goes where the
+  // field's description goes: into the hint, or under the strip when descriptions are inline.
+  const sentence = dense ? "" : firstParagraph(selected?.description);
+  const chrome = useChrome(explainedMeta(meta, form.descriptionAs, sentence));
+  const inline = (meta.ui.descriptionAs ?? form.descriptionAs) === "inline" ? sentence : "";
   const description: ReactNode =
-    explained !== "" && chrome.description !== undefined ? (
+    inline !== "" && chrome.description !== undefined ? (
       <>
-        {chrome.description} {explained}
+        {chrome.description} {inline}
       </>
-    ) : explained !== "" ? (
-      explained
+    ) : inline !== "" ? (
+      inline
     ) : (
       chrome.description
     );
 
   return (
-    <Field
-      layout={placement}
-      as="group"
-      label={meta.label}
-      required={marked(meta)}
-      annotation={chrome.annotation}
-      description={withNotes(description, extras.notes)}
-      error={extras.error}
-      className={cn(spanClass(form.columns, meta.ui, 1), extras.className)}
-    >
-      <Chooser
+    <Tracked meta={meta} extras={extras} span={spanClass(form.columns, meta.ui, 1)} placement={placement}>
+      <Field
+        layout={placement}
+        as="group"
         label={meta.label}
-        options={shown}
-        value={selected === undefined ? "" : String(selected.value)}
-        widget={meta.ui.widget}
-        disabled={form.disabled}
-        unsetLabel={meta.nullable ? "None" : undefined}
-        onChoose={(chosen) => {
-          if (chosen === "") {
-            if (meta.nullable) form.setValue(meta.path, null);
-            return;
-          }
-          const option = options.find((candidate) => String(candidate.value) === chosen);
-          if (option !== undefined) form.setValue(meta.path, option.value);
-        }}
-      />
-    </Field>
+        required={marked(meta)}
+        annotation={chrome.annotation}
+        description={withNotes(description, extras.notes)}
+        error={extras.error}
+      >
+        <Chooser
+          label={meta.label}
+          options={shown}
+          value={selected === undefined ? "" : String(selected.value)}
+          widget={meta.ui.widget}
+          disabled={form.disabled}
+          unsetLabel={meta.nullable && implied === undefined ? "None" : undefined}
+          onChoose={(chosen) => {
+            if (chosen === "") {
+              if (meta.nullable) form.setValue(meta.path, null);
+              return;
+            }
+            const option = options.find((candidate) => String(candidate.value) === chosen);
+            if (option === undefined) return;
+            // The implied value needs no key: an optional field drops it, a nullable one is `null`.
+            if (implied !== undefined && option.value === implied && (!meta.required || meta.nullable)) {
+              form.setValue(meta.path, meta.required ? null : undefined);
+            } else form.setValue(meta.path, option.value);
+          }}
+        />
+      </Field>
+    </Tracked>
   );
 }
 
@@ -252,6 +281,7 @@ export function EnumLeaf({ meta, options }: { meta: FieldMeta; options: EnumOpti
  */
 export function BooleanLeaf({ meta }: { meta: FieldMeta }) {
   const form = useForm();
+  const density = useDensity();
   const value = getAtPath(form.value, meta.path);
   const chrome = useChrome(meta);
   const extras = useFieldExtras(meta);
@@ -267,36 +297,39 @@ export function BooleanLeaf({ meta }: { meta: FieldMeta }) {
     // The visible label sits in the label column; the control keeps the name for assistive technology.
     const named = <span className="sr-only">{meta.label}</span>;
     return (
-      <div
-        data-layout="side"
-        className={cn(
-          "grid min-w-0 grid-cols-[var(--field-label-w,8.5rem)_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5",
-          spanClass(form.columns, meta.ui, 1),
-          extras.className,
-        )}
-      >
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span className="min-w-0 truncate text-xs font-medium text-fg" title={meta.label}>
-            {meta.label}
+      <Tracked meta={meta} extras={extras} span={spanClass(form.columns, meta.ui, 1)} placement="side">
+        <div
+          data-layout="side"
+          className={cn(
+            "grid min-w-0 grid-cols-[var(--field-label-w,8.5rem)_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5",
+            byDensity(density, "min-h-8", "min-h-7"),
+          )}
+        >
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="min-w-0 truncate text-xs font-medium text-fg" title={meta.label}>
+              {meta.label}
+            </span>
+            {chrome.hint}
           </span>
-          {chrome.hint}
-        </span>
-        {meta.ui.widget === "checkbox" ? (
-          <Checkbox {...props} aria-label={meta.label} className="justify-self-start" />
-        ) : (
-          <Switch {...props} label={named} className="justify-self-start" />
-        )}
-        {present(notes) && <div className="col-start-2 text-xs leading-snug text-fg-muted">{notes}</div>}
-      </div>
+          {meta.ui.widget === "checkbox" ? (
+            <Checkbox {...props} aria-label={meta.label} className="justify-self-start" />
+          ) : (
+            <Switch {...props} label={named} className="justify-self-start" />
+          )}
+          {present(notes) && <div className="col-start-2 text-xs leading-snug text-fg-muted">{notes}</div>}
+        </div>
+      </Tracked>
     );
   }
 
   const rich = { ...props, label: meta.label, description: notes };
   return (
-    <div className={cn("flex min-w-0 items-start gap-1.5", spanClass(form.columns, meta.ui, 1), extras.className)}>
-      {meta.ui.widget === "checkbox" ? <Checkbox {...rich} /> : <Switch {...rich} />}
-      {chrome.hint !== null && <span className="mt-0.5">{chrome.hint}</span>}
-    </div>
+    <Tracked meta={meta} extras={extras} span={spanClass(form.columns, meta.ui, 1)} placement="side">
+      <div className={cn("flex min-w-0 items-start gap-1.5", byDensity(density, "min-h-8", "min-h-7"))}>
+        {meta.ui.widget === "checkbox" ? <Checkbox {...rich} /> : <Switch {...rich} />}
+        {chrome.hint !== null && <span className="mt-0.5">{chrome.hint}</span>}
+      </div>
+    </Tracked>
   );
 }
 
@@ -348,24 +381,25 @@ export function JsonLeaf({ meta }: { meta: FieldMeta }) {
   };
 
   return (
-    <Field
-      label={meta.label}
-      required={marked(meta)}
-      annotation={chrome.annotation}
-      description={withNotes(chrome.description, extras.notes)}
-      error={draft.error ?? extras.error}
-      className={cn(spanClass(form.columns, meta.ui, 2), extras.className)}
-    >
-      <Textarea
-        mono
-        rows={Math.min(Math.max(draft.text.split("\n").length, 3), 12)}
-        spellCheck={false}
-        aria-label={meta.label}
-        disabled={form.disabled}
-        value={draft.text}
-        onChange={(event) => edit(event.currentTarget.value)}
-      />
-    </Field>
+    <Tracked meta={meta} extras={extras} span={spanClass(form.columns, meta.ui, 2)} placement="top">
+      <Field
+        label={meta.label}
+        required={marked(meta)}
+        annotation={chrome.annotation}
+        description={withNotes(chrome.description, extras.notes)}
+        error={draft.error ?? extras.error}
+      >
+        <Textarea
+          mono
+          rows={Math.min(Math.max(draft.text.split("\n").length, 3), 12)}
+          spellCheck={false}
+          aria-label={meta.label}
+          disabled={form.disabled}
+          value={draft.text}
+          onChange={(event) => edit(event.currentTarget.value)}
+        />
+      </Field>
+    </Tracked>
   );
 }
 
@@ -412,56 +446,57 @@ export function StringListLeaf({
   const canAdd = maxItems === undefined || raw.length < maxItems;
 
   return (
-    <Field
-      as="group"
-      label={meta.label}
-      required={marked(meta)}
-      annotation={chrome.annotation}
-      description={withNotes(chrome.description, extras.notes)}
-      error={extras.error}
-      className={cn(spanClass(form.columns, meta.ui, 2), extras.className)}
-    >
-      <div className="flex flex-col gap-1.5">
-        {raw.map((entry, index) => (
-          <div key={synced.ids[index]} className="flex gap-1.5">
-            <Input
-              className="min-w-0 flex-1 font-mono"
-              autoComplete="off"
-              spellCheck={false}
-              aria-label={`${meta.label} ${index + 1}`}
-              disabled={form.disabled}
-              value={displayValue(entry)}
-              onChange={(event) => {
-                const copy = raw.slice();
-                copy[index] = event.currentTarget.value;
-                write(copy);
-              }}
-            />
-            <Button
-              variant="ghost"
-              aria-label={`Remove ${meta.label} ${index + 1}`}
-              disabled={form.disabled || !canRemove}
-              onClick={() => {
-                setRows({ ids: synced.ids.filter((_, i) => i !== index), next: synced.next });
-                write(raw.filter((_, i) => i !== index));
-              }}
-            >
-              ×
-            </Button>
-          </div>
-        ))}
-        <Button
-          className="self-start"
-          aria-label={`Add ${meta.label}`}
-          disabled={form.disabled || !canAdd}
-          onClick={() => {
-            setRows({ ids: [...synced.ids, synced.next], next: synced.next + 1 });
-            write([...raw, ""]);
-          }}
-        >
-          Add
-        </Button>
-      </div>
-    </Field>
+    <Tracked meta={meta} extras={extras} span={spanClass(form.columns, meta.ui, 2)} placement="top">
+      <Field
+        as="group"
+        label={meta.label}
+        required={marked(meta)}
+        annotation={chrome.annotation}
+        description={withNotes(chrome.description, extras.notes)}
+        error={extras.error}
+      >
+        <div className="flex flex-col gap-1.5">
+          {raw.map((entry, index) => (
+            <div key={synced.ids[index]} className="flex gap-1.5">
+              <Input
+                className="min-w-0 flex-1 font-mono"
+                autoComplete="off"
+                spellCheck={false}
+                aria-label={`${meta.label} ${index + 1}`}
+                disabled={form.disabled}
+                value={displayValue(entry)}
+                onChange={(event) => {
+                  const copy = raw.slice();
+                  copy[index] = event.currentTarget.value;
+                  write(copy);
+                }}
+              />
+              <Button
+                variant="ghost"
+                aria-label={`Remove ${meta.label} ${index + 1}`}
+                disabled={form.disabled || !canRemove}
+                onClick={() => {
+                  setRows({ ids: synced.ids.filter((_, i) => i !== index), next: synced.next });
+                  write(raw.filter((_, i) => i !== index));
+                }}
+              >
+                ×
+              </Button>
+            </div>
+          ))}
+          <Button
+            className="self-start"
+            aria-label={`Add ${meta.label}`}
+            disabled={form.disabled || !canAdd}
+            onClick={() => {
+              setRows({ ids: [...synced.ids, synced.next], next: synced.next + 1 });
+              write([...raw, ""]);
+            }}
+          >
+            Add
+          </Button>
+        </div>
+      </Field>
+    </Tracked>
   );
 }

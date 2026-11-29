@@ -114,13 +114,14 @@ the parse error. The first paragraph of a field's description is its \`InfoHint\
 
 What the schema cannot say — grouping, labels, units, a different control — goes in a \`UiSchema\`:
 \`groups\` (a \`Section\`, or a \`Disclosure\` when collapsible) and per-path \`fields\` (\`label\`, \`hint\`,
-\`hidden\`, \`widget\`, \`unit\`, \`min\`/\`max\`/\`step\`, \`enumLabels\`, \`span\`, \`descriptionAs\`,
-\`restoreDefaultOnClear\`). Paths are dot paths of the value; \`*\` stands for any array index. \`renderField\`
+\`hidden\`, \`widget\`, \`unit\` and \`scale\` (metres shown as mm), \`min\`/\`max\`/\`step\`, \`enumLabels\`, \`span\`,
+\`descriptionAs\`, \`restoreDefaultOnClear\`, \`implied\` (the value an absent option stands for), \`presence\` (an optional block
+shown as if set), \`frame\` and a union's \`seeds\`). Paths are dot paths of the value; \`*\` stands for any array index. \`renderField\`
 takes over any one field.
 
 **Against a baseline**: give \`baseline\` (the defaults, a previous run) and every field that differs gets a rule in the gutter and a
-note under the control — "changed", what it was, and a Reset that writes the baseline's value back through \`onValueChange\`. A
-struct, a variant or a tuple row shows how many leaves under it changed, with one Reset for the block. **Messages**: \`messages\`
+reset button in a slot after the control, its tooltip saying what the baseline had; the slot is kept for every field, so a change
+moves nothing. A struct or a variant has one reset for the block, its tooltip saying how many changes it undoes. **Messages**: \`messages\`
 attaches text to fields by dot path (\`solver.max_iters\`, \`cameras.0.id\`), for validation that comes from elsewhere: an error is
 announced as an alert and marks the control invalid, a warning is shown without blocking, and the path \`""\` is the form as a whole.
 
@@ -165,12 +166,13 @@ export const PlainEnum: Story = {
   play: async ({ canvas, args }) => {
     const model = canvas.getByRole("combobox", { name: "Distortion model" });
     await expect(model).toHaveTextContent("brown_conrady5");
-    await expect(canvas.getByText("Brown-Conrady [k1, k2, k3, p1, p2].")).toBeVisible();
+    // The chosen value's sentence is in the field's hint, not a line under it.
+    await expect(canvas.queryByText("Brown-Conrady [k1, k2, k3, p1, p2].")).toBeNull();
 
     await userEvent.click(model);
     await userEvent.click(await within(document.body).findByRole("option", { name: "rational8" }));
     await waitFor(() => expect(args.onValueChange).toHaveBeenLastCalledWith(expect.objectContaining({ distortion_model: "rational8" })));
-    await expect(canvas.getByText(/Rational polynomial/)).toBeVisible();
+    await expect(canvas.getByRole("button", { name: /About Distortion model/ })).toBeVisible();
   },
 };
 
@@ -377,6 +379,70 @@ export const DatasetManifest: Story = {
   },
 };
 
+const MANIFEST_VALUE = {
+  version: 1,
+  topology: "mono",
+  target: { kind: "chessboard", rows: 6, cols: 9, square_size_m: 0.025 },
+  cameras: [{ id: "cam0", images: { kind: "glob", pattern: "cam0/*.png" } }],
+};
+
+/** The target and detector of a manifest as an app shows them: the kind as a strip, lengths in mm, the detector's own values. */
+const MANIFEST_UI: UiSchema = {
+  labelPlacement: "side",
+  fields: {
+    ...Object.fromEntries(
+      [
+        "version",
+        "topology",
+        "cameras",
+        "description",
+        "laser",
+        "pose_convention",
+        "pose_pairing",
+        "robot_poses",
+        "upstream_calibration",
+        "_unresolved",
+      ].map((key) => [key, { hidden: true }]),
+    ),
+    target: {
+      frame: false,
+      widget: "segmented",
+      descriptionAs: "none",
+      enumLabels: { chessboard: "Chessboard", charuco: "ChArUco", puzzleboard: "PuzzleBoard", ringgrid: "Ring grid" },
+      seeds: { charuco: { kind: "charuco", rows: 8, cols: 11, square_size_m: 0.015, marker_size_m: 0.011, dictionary: "DICT_4X4_50" } },
+    },
+    "target.square_size_m": { label: "Square", scale: 1000, unit: "mm" },
+    "target.marker_size_m": { label: "Marker", scale: 1000, unit: "mm" },
+    detector: { presence: "implicit", frame: false },
+    "detector.chess_corners": { presence: "implicit", label: "Corners" },
+    "detector.chess_corners.strategy": { implied: "chess", enumLabels: { chess: "ChESS", radon: "Radon" } },
+    "detector.chess_corners.threshold_value": { label: "Response ≥", implied: 15 },
+    "detector.chess_corners.min_corner_strength": { label: "Grid corner ≥", implied: 33 },
+    "detector.min_features_per_view": { label: "Min features", implied: 4 },
+  },
+};
+
+/**
+ * A manifest's target and detector the way an app presents them: the target's kind as a strip
+ * with real boards as seeds, lengths stored in metres shown in millimetres, and the detector's
+ * optional blocks shown with the values the detector uses, created by the first edit. Against
+ * a baseline, a change marks its row without moving a control.
+ */
+export const AManifestSheet: Story = {
+  args: { schema: DATASET, value: MANIFEST_VALUE, baseline: MANIFEST_VALUE, ui: MANIFEST_UI, columns: 1 },
+  render: (args) => (
+    <div className="max-w-md">
+      <Controlled {...args} />
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("spinbutton", { name: "Square" })).toHaveValue(25);
+    await expect(canvas.getByRole("spinbutton", { name: "Response ≥" })).toHaveAttribute("placeholder", "15");
+    await userEvent.click(canvas.getByRole("radio", { name: "ChArUco" }));
+    await expect(canvas.getByRole("spinbutton", { name: "Marker" })).toHaveValue(11);
+  },
+};
+
 /** One column, compact density — a form in a narrow inspector rail. */
 export const NarrowRail: Story = {
   args: { schema: DETECTOR, value: DETECTOR_VALUE, ui: DETECTOR_UI, columns: 1 },
@@ -564,8 +630,8 @@ export const AgainstABaseline: Story = {
     baseline: PLANAR_VALUE,
   },
   play: async ({ canvas, canvasElement }) => {
-    await expect(canvasElement.querySelectorAll("[data-change-note]").length).toBeGreaterThanOrEqual(4);
-    await expect(canvasElement.textContent).toContain("was 50");
+    await expect(canvasElement.querySelectorAll("[data-reset]").length).toBeGreaterThanOrEqual(4);
+    await expect(canvas.getByRole("button", { name: "Reset Max iters to baseline" })).toHaveAttribute("data-was", "50");
     await userEvent.click(canvas.getByRole("button", { name: "Reset Max iters to baseline" }));
     await waitFor(() => expect(canvas.queryByRole("button", { name: "Reset Max iters to baseline" })).toBeNull());
     await expect(canvas.getByTestId("value")).toHaveTextContent('"max_iters": 50');
