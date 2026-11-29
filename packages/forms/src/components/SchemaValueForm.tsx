@@ -15,7 +15,7 @@ import { useMemo, useState, type CSSProperties, type Ref } from "react";
 import type { JsonSchema } from "../api/schemaNode";
 import { defaultValueForSchema, fieldAt, shapeOf } from "../api/schemaValue";
 import { fieldUiAt, pruneImplicit, type LabelPlacement, type RenderField, type UiGroup, type UiSchema } from "../api/uiSchema";
-import { changeCounts, diffPaths } from "../api/valueDiff";
+import { changeCounts, changedLeaves } from "../api/valueDiff";
 import { setAtPath } from "../api/valuePath";
 import { Grid, InlineRow } from "./valueForm/chrome";
 import { FormContext, useForm, type FieldMessage, type FormState } from "./valueForm/context";
@@ -147,7 +147,7 @@ export function SchemaValueForm({
     onValueChange,
   );
   const compared = useMemo(
-    () => (baseline === undefined ? null : { value: baseline, counts: changeCounts(diffPaths(current, baseline)) }),
+    () => (baseline === undefined ? null : { value: baseline, counts: changeCounts(changedLeaves(current, baseline)) }),
     [current, baseline],
   );
   const claimed = useMemo(() => new Set((ui.groups ?? []).flatMap((group) => group.fields)), [ui.groups]);
