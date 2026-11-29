@@ -31,9 +31,13 @@ import { useChrome, usePlacement, spanClass, type FieldMeta } from "./chrome";
 import { ErrorText, Tracked, useFieldExtras, withNotes } from "./changes";
 import { DenseContext, useForm } from "./context";
 
-/** `required` as the marker shows it: a nullable field is never mandatory. */
-function marked(meta: FieldMeta): boolean {
-  return meta.required && !meta.nullable;
+/**
+ * `required` as the marker shows it: only while the field is empty. A mark on a field that
+ * holds a value asks for nothing, and a sheet of them is noise. A nullable field is never
+ * mandatory.
+ */
+function marked(meta: FieldMeta, filled: boolean): boolean {
+  return meta.required && !meta.nullable && !filled;
 }
 
 /** Where `null` is a legal value, an empty control says so. */
@@ -98,7 +102,7 @@ export function NumberLeaf({ meta }: { meta: FieldMeta }) {
       <Field
         layout={placement}
         label={meta.label}
-        required={marked(meta)}
+        required={marked(meta, typeof value === "number")}
         annotation={chrome.annotation}
         description={withNotes(chrome.description, extras.notes)}
         error={error ?? extras.error}
@@ -144,7 +148,7 @@ export function TextLeaf({ meta }: { meta: FieldMeta }) {
       <Field
         layout={placement}
         label={meta.label}
-        required={marked(meta)}
+        required={marked(meta, typeof value === "string" && value !== "")}
         annotation={chrome.annotation}
         description={withNotes(chrome.description, extras.notes)}
         error={extras.error}
@@ -245,7 +249,7 @@ export function EnumLeaf({ meta, options }: { meta: FieldMeta; options: EnumOpti
         layout={placement}
         as="group"
         label={meta.label}
-        required={marked(meta)}
+        required={marked(meta, selected !== undefined)}
         annotation={chrome.annotation}
         description={withNotes(description, extras.notes)}
         error={extras.error}
@@ -384,7 +388,7 @@ export function JsonLeaf({ meta }: { meta: FieldMeta }) {
     <Tracked meta={meta} extras={extras} span={spanClass(form.columns, meta.ui, 2)} placement="top">
       <Field
         label={meta.label}
-        required={marked(meta)}
+        required={marked(meta, value !== undefined)}
         annotation={chrome.annotation}
         description={withNotes(chrome.description, extras.notes)}
         error={draft.error ?? extras.error}
@@ -450,7 +454,7 @@ export function StringListLeaf({
       <Field
         as="group"
         label={meta.label}
-        required={marked(meta)}
+        required={marked(meta, Array.isArray(value) && value.length > 0)}
         annotation={chrome.annotation}
         description={withNotes(chrome.description, extras.notes)}
         error={extras.error}

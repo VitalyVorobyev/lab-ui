@@ -1142,6 +1142,23 @@ describe("inline rows", () => {
   });
 });
 
+describe("required marks", () => {
+  const SIZE: JsonSchema = {
+    type: "object",
+    properties: { rows: { type: "integer", minimum: 1 }, name: { type: "string" } },
+    required: ["rows", "name"],
+  };
+
+  it("marks a required field only while it is empty", () => {
+    setup(SIZE, { rows: 6, name: "" }, { ui: { fields: { rows: { restoreDefaultOnClear: false } } } });
+    const marks = () => screen.queryAllByTitle("Required").length;
+    // The name is empty and asks for a value; the rows hold one and do not.
+    expect(marks()).toBe(1);
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "A" } });
+    expect(marks()).toBe(0);
+  });
+});
+
 describe("the app's presentation of a manifest", () => {
   const DATASET = dataset as unknown as JsonSchema;
   const MANIFEST = {
