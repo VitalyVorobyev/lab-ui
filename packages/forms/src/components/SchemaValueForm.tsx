@@ -14,7 +14,7 @@ import { useMemo, useState, type CSSProperties, type Ref } from "react";
 
 import type { JsonSchema } from "../api/schemaNode";
 import { defaultValueForSchema, fieldAt, shapeOf } from "../api/schemaValue";
-import { fieldUiAt, type LabelPlacement, type RenderField, type UiGroup, type UiSchema } from "../api/uiSchema";
+import { fieldUiAt, pruneImplicit, type LabelPlacement, type RenderField, type UiGroup, type UiSchema } from "../api/uiSchema";
 import { changeCounts, diffPaths } from "../api/valueDiff";
 import { setAtPath } from "../api/valuePath";
 import { Grid, InlineRow } from "./valueForm/chrome";
@@ -156,7 +156,7 @@ export function SchemaValueForm({
     schema,
     value: current,
     setValue: (path, next) => {
-      const updated = setAtPath(current, path, next);
+      const updated = pruneImplicit(setAtPath(current, path, next), path, ui);
       // Setting what is already there hands back the same value: nothing to report.
       if (!Object.is(updated, current)) commit(updated);
     },
@@ -226,6 +226,7 @@ function GroupBlock({ group }: { group: UiGroup }) {
   const scoped =
     group.labelPlacement === undefined ? body : <FormContext value={{ ...form, labelPlacement: group.labelPlacement }}>{body}</FormContext>;
 
+  if (group.title === undefined || group.title === "") return <div data-group={group.id}>{scoped}</div>;
   if (group.collapsible === true) {
     return (
       <Disclosure summary={group.title} count={fields.length} defaultOpen={group.defaultOpen ?? false}>

@@ -15,9 +15,9 @@ import { labelFor, resolveSchema, type JsonSchema } from "../../api/schemaNode";
 import { activeExternal, activeTagged, seedNotNull, seedVariant, shapeOf, type FieldInfo, type SchemaShape } from "../../api/schemaValue";
 import { fieldUiAt, orderFields } from "../../api/uiSchema";
 import { getAtPath, joinPath } from "../../api/valuePath";
-import { Grid, InlineRow, spanClass, useChrome, type FieldMeta } from "./chrome";
-import { ErrorText, useFieldExtras, withNotes } from "./changes";
-import { Chooser, BooleanLeaf, EnumLeaf, JsonLeaf, NumberLeaf, StringListLeaf, TextLeaf } from "./leaves";
+import { Grid, InlineRow, spanClass, useChrome, usePlacement, type FieldMeta } from "./chrome";
+import { ErrorText, ResetButton, Tracked, changedRule, useFieldExtras, withNotes } from "./changes";
+import { Chooser, BooleanLeaf, EnumLeaf, JsonLeaf, NumberLeaf, StringListLeaf, TextLeaf, explainedMeta } from "./leaves";
 import { DenseContext, useForm } from "./context";
 
 type TaggedShape = Extract<SchemaShape, { kind: "tagged" }>;
@@ -100,7 +100,7 @@ export function FieldNode({
     }
   }
 
-  if (nullable && isComposite(shape)) return <NullableNode meta={meta} shape={shape} />;
+  if (nullable && isComposite(shape) && ui.presence !== "implicit") return <NullableNode meta={meta} shape={shape} />;
   return <ShapeNode meta={meta} shape={shape} bare={bare} />;
 }
 
@@ -156,23 +156,70 @@ export function ObjectBody({ path, fields }: { path: string; fields: FieldInfo[]
   return own?.inline === true ? <InlineRow>{cells}</InlineRow> : <Grid>{cells}</Grid>;
 }
 
-/** The frame of a composite field: its label and hint over its content. `bare` drops the frame. */
+/**
+ * The frame of a composite field: its label and hint over its content. `bare` (and the app's
+ * `frame: false`) drops the frame. In a property sheet (side labels) the frame is a
+ * sub-heading over rows that keep the sheet's columns: a border and its padding would push
+ * the block's controls off the line every other control sits on.
+ */
 function Frame({ meta, bare, children }: { meta: FieldMeta; bare: boolean; children: ReactNode }) {
   const form = useForm();
   const dense = use(DenseContext);
   const density = useDensity();
   const chrome = useChrome(meta);
   const extras = useFieldExtras(meta);
+  const side = usePlacement() === "side";
   if (bare) return <div className="flex min-w-0 flex-col gap-3">{children}</div>;
+  const span = !dense && spanClass(form.columns, meta.ui, 2);
+  const notes = (
+    <>
+      {chrome.description !== undefined && <p className="text-xs leading-snug text-fg-muted">{chrome.description}</p>}
+      {extras.error !== undefined && <ErrorText text={extras.error} />}
+      {extras.notes !== undefined && <div className="text-xs">{extras.notes}</div>}
+    </>
+  );
+  // Without a frame the block's own messages still show, before its fields.
+  if (meta.ui.frame === false) {
+    return (
+      <div className={cn("flex min-w-0 flex-col", side ? "gap-2" : "gap-3", span)}>
+        {notes}
+        {children}
+      </div>
+    );
+  }
+
+  const reset =
+    extras.changed && form.baseline !== null ? (
+      <span className={cn("absolute", side ? "top-0.5 right-0" : "top-1 right-1")}>
+        <ResetButton meta={meta} count={extras.changes} />
+      </span>
+    ) : null;
+
+  if (side) {
+    return (
+      <fieldset
+        data-changed={extras.changed ? "" : undefined}
+        className={cn("relative flex min-w-0 flex-col gap-2", span, changedRule(extras))}
+      >
+        <legend className="mb-2 flex h-6 items-center gap-1.5 text-[11px] font-semibold tracking-wide text-fg-muted uppercase">
+          {meta.label}
+          {chrome.hint}
+        </legend>
+        {reset}
+        {notes}
+        {children}
+      </fieldset>
+    );
+  }
 
   return (
     <fieldset
       data-changed={extras.changed ? "" : undefined}
       className={cn(
-        "flex min-w-0 flex-col gap-3 rounded-panel border border-line",
+        "relative flex min-w-0 flex-col gap-3 rounded-panel border border-line",
         byDensity(density, "p-3", "p-2"),
-        !dense && spanClass(form.columns, meta.ui, 2),
-        extras.className,
+        span,
+        changedRule(extras),
       )}
     >
       <legend className="px-1">
@@ -181,9 +228,8 @@ function Frame({ meta, bare, children }: { meta: FieldMeta; bare: boolean; child
           {chrome.hint}
         </span>
       </legend>
-      {chrome.description !== undefined && <p className="text-xs leading-snug text-fg-muted">{chrome.description}</p>}
-      {extras.error !== undefined && <ErrorText text={extras.error} />}
-      {extras.notes !== undefined && <div className="text-xs">{extras.notes}</div>}
+      {reset}
+      {notes}
       {children}
     </fieldset>
   );
@@ -202,15 +248,24 @@ function ObjectNode({ meta, fields, bare }: { meta: FieldMeta; fields: FieldInfo
 function UnionNode({ meta, shape, bare }: { meta: FieldMeta; shape: TaggedShape | ExternalShape; bare: boolean }) {
   const form = useForm();
   const value = getAtPath(form.value, meta.path);
-  const active = shape.kind === "tagged" ? activeTagged(shape, value) : activeExternal(shape, value);
+  const found = shape.kind === "tagged" ? activeTagged(shape, value) : activeExternal(shape, value);
+  // An absent value with an implied variant shows that variant chosen; its fields appear once
+  // it is set (a field written under an absent union would lack the tag).
+  const implied = typeof meta.ui.implied === "string" ? meta.ui.implied : undefined;
+  const absent = value === undefined || value === null;
+  const active = found ?? (absent && implied !== undefined ? shape.variants.find((variant) => variant.tag === implied) : undefined);
   const options = shape.variants.map((variant) => ({
     value: variant.tag,
     label: meta.ui.enumLabels?.[variant.tag] ?? variant.label,
   }));
-  const explained = meta.ui.descriptionAs === "none" ? "" : firstParagraph(active?.description);
+  // The chosen variant's sentence joins the hint, or sits under the choice when descriptions are inline.
+  const sentence = firstParagraph(active?.description);
+  const explained = (meta.ui.descriptionAs ?? form.descriptionAs) === "inline" ? sentence : "";
+  const framed = explainedMeta(meta, form.descriptionAs, sentence);
 
   let body: ReactNode = null;
-  if (shape.kind === "tagged") {
+  if (absent) body = null;
+  else if (shape.kind === "tagged") {
     const variant = activeTagged(shape, value);
     if (variant !== undefined) body = <ObjectBody path={meta.path} fields={variant.fields} />;
   } else {
@@ -230,7 +285,7 @@ function UnionNode({ meta, shape, bare }: { meta: FieldMeta; shape: TaggedShape 
   }
 
   return (
-    <Frame meta={meta} bare={bare}>
+    <Frame meta={framed} bare={bare}>
       <Chooser
         label={meta.label}
         options={options}
@@ -238,7 +293,12 @@ function UnionNode({ meta, shape, bare }: { meta: FieldMeta; shape: TaggedShape 
         widget={meta.ui.widget}
         disabled={form.disabled}
         onChoose={(tag) => {
-          const next = seedVariant(shape, tag, form.schema);
+          if (tag === implied && (!meta.required || meta.nullable)) {
+            form.setValue(meta.path, meta.required ? null : undefined);
+            return;
+          }
+          const seed = meta.ui.seeds?.[tag];
+          const next = seed !== undefined ? seed : seedVariant(shape, tag, form.schema);
           if (next !== undefined) form.setValue(meta.path, next);
         }}
       />
@@ -300,6 +360,8 @@ function TupleNode({ meta, shape, bare }: { meta: FieldMeta; shape: TupleShape; 
  */
 function NullableNode({ meta, shape }: { meta: FieldMeta; shape: SchemaShape }) {
   const form = useForm();
+  const density = useDensity();
+  const side = usePlacement() === "side";
   const chrome = useChrome(meta);
   const extras = useFieldExtras(meta);
   const value = getAtPath(form.value, meta.path);
@@ -312,11 +374,47 @@ function NullableNode({ meta, shape }: { meta: FieldMeta; shape: SchemaShape }) 
     onCheckedChange: (next: boolean) => form.setValue(meta.path, next ? seedNotNull(meta.node, form.schema) : null),
   };
 
+  const control = meta.ui.widget === "checkbox" ? <Checkbox {...props} /> : <Switch {...props} />;
+
+  if (side) {
+    // A property row (label, then the switch), and the content's rows under it on the same
+    // columns: nesting is said by the switch, not by an indent.
+    const named = { ...props, label: <span className="sr-only">{meta.label}</span>, description: undefined };
+    return (
+      <div className={cn("flex min-w-0 flex-col gap-2", spanClass(form.columns, meta.ui, 2))}>
+        <Tracked meta={meta} extras={extras} span={undefined} placement="side">
+          <div
+            data-layout="side"
+            className={cn(
+              "grid min-w-0 grid-cols-[var(--field-label-w,8.5rem)_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5",
+              byDensity(density, "min-h-8", "min-h-7"),
+            )}
+          >
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="min-w-0 truncate text-xs font-medium text-fg" title={meta.label}>
+                {meta.label}
+              </span>
+              {chrome.hint}
+            </span>
+            {meta.ui.widget === "checkbox" ? (
+              <Checkbox {...named} className="justify-self-start" />
+            ) : (
+              <Switch {...named} className="justify-self-start" />
+            )}
+            {props.description !== undefined && <div className="col-start-2 text-xs leading-snug text-fg-muted">{props.description}</div>}
+          </div>
+        </Tracked>
+        {set && <ShapeNode meta={meta} shape={shape} bare />}
+      </div>
+    );
+  }
+
   return (
-    <div className={cn("flex min-w-0 flex-col gap-3", spanClass(form.columns, meta.ui, 2), extras.className)}>
+    <div className={cn("flex min-w-0 flex-col gap-3", spanClass(form.columns, meta.ui, 2), changedRule(extras))}>
       <div className="flex items-start gap-1.5">
-        {meta.ui.widget === "checkbox" ? <Checkbox {...props} /> : <Switch {...props} />}
+        {control}
         {chrome.hint !== null && <span className="mt-0.5">{chrome.hint}</span>}
+        {extras.changed && form.baseline !== null && <ResetButton meta={meta} count={extras.changes} className="ml-auto" />}
       </div>
       {set && (
         <div className="min-w-0 border-l border-line pl-3">

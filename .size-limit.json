@@ -27,7 +27,7 @@
     "path": "packages/forms/dist/index.js",
     "import": "*",
     "ignore": ["@vitavision/ui", "react", "react-dom", "react/jsx-runtime"],
-    "limit": "9.9 kB"
+    "limit": "11.2 kB"
   },
   {
     "name": "@vitavision/charts",

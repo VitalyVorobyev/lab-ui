@@ -93,14 +93,19 @@ export interface FieldUi {
     clearTo?: "null" | undefined;
     descriptionAs?: "hint" | "inline" | "none" | undefined;
     enumLabels?: Record<string, string> | undefined;
+    frame?: boolean | undefined;
     hidden?: boolean | undefined;
     hint?: ReactNode;
+    implied?: unknown;
     inline?: boolean | undefined;
     label?: string | undefined;
     max?: number | undefined;
     min?: number | undefined;
     order?: string[] | undefined;
+    presence?: "switch" | "implicit" | undefined;
     restoreDefaultOnClear?: boolean | undefined;
+    scale?: number | undefined;
+    seeds?: Record<string, unknown> | undefined;
     span?: 1 | 2 | undefined;
     step?: number | undefined;
     unit?: string | undefined;
@@ -319,7 +324,7 @@ export interface UiGroup {
     id: string;
     inline?: boolean | undefined;
     labelPlacement?: LabelPlacement | undefined;
-    title: string;
+    title?: string | undefined;
 }
 
 // @public

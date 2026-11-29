@@ -37,17 +37,47 @@ export interface NumberSpec {
  * @returns The rules.
  */
 export function numberSpec(schema: JsonSchema, ui: FieldUi = {}): NumberSpec {
-  const integer = schema.type === "integer";
+  const scale = ui.scale ?? 1;
+  // A scaled value need not be whole: an integer schema stays one only unscaled.
+  const integer = schema.type === "integer" && scale === 1;
   const floor = schema.format?.startsWith("uint") === true ? 0 : undefined;
+  const shown = (bound: number | undefined) => (bound === undefined ? undefined : toShown(bound, scale));
   return {
     integer,
-    min: ui.min ?? schema.minimum ?? floor,
-    max: ui.max ?? schema.maximum,
-    exclusiveMin: ui.min === undefined ? schema.exclusiveMinimum : undefined,
-    exclusiveMax: ui.max === undefined ? schema.exclusiveMaximum : undefined,
-    step: ui.step ?? schema.multipleOf ?? (integer ? 1 : "any"),
+    min: ui.min ?? shown(schema.minimum ?? floor),
+    max: ui.max ?? shown(schema.maximum),
+    exclusiveMin: ui.min === undefined ? shown(schema.exclusiveMinimum) : undefined,
+    exclusiveMax: ui.max === undefined ? shown(schema.exclusiveMaximum) : undefined,
+    step: ui.step ?? shown(schema.multipleOf) ?? (integer ? 1 : "any"),
     unit: ui.unit ?? schema["x-unit"],
   };
+}
+
+/** Round away the binary noise of a product or a quotient (`0.0175 * 1000`). */
+function clean(value: number): number {
+  return Number.isFinite(value) ? Number(value.toPrecision(12)) : value;
+}
+
+/**
+ * A stored number as a field with `scale` shows it.
+ *
+ * @param stored - The value as stored.
+ * @param scale - `FieldUi.scale`; `1` or `undefined` leaves the value as it is.
+ * @returns The shown value.
+ */
+export function toShown(stored: number, scale: number | undefined): number {
+  return scale === undefined || scale === 1 ? stored : clean(stored * scale);
+}
+
+/**
+ * A shown number as it is stored.
+ *
+ * @param shown - The value typed.
+ * @param scale - `FieldUi.scale`; `1` or `undefined` leaves the value as it is.
+ * @returns The value to store.
+ */
+export function toStored(shown: number, scale: number | undefined): number {
+  return scale === undefined || scale === 1 ? shown : clean(shown / scale);
 }
 
 /**
