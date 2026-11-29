@@ -1211,6 +1211,13 @@ describe("the app's presentation of a manifest", () => {
       expect(last()).toEqual(MANIFEST);
     });
 
+    it("marks the field the first edit created, with its own reset", () => {
+      const { last } = setup(DATASET, MANIFEST, { ui, baseline: MANIFEST });
+      typeNumber("Threshold", "20");
+      fireEvent.click(screen.getByRole("button", { name: "Reset Threshold to baseline" }));
+      expect(last()).toEqual(MANIFEST);
+    });
+
     it("writes a chosen option, and drops the key when the implied one is chosen again", () => {
       const { last } = setup(DATASET, MANIFEST, { ui });
       fireEvent.click(screen.getByRole("radio", { name: "Radon" }));

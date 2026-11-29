@@ -30,6 +30,14 @@ describe("diffPaths", () => {
     expect(diffPaths({ ...BASE, note: undefined }, BASE)).toEqual(["note"]);
   });
 
+  it("names each leaf of a block that one side lacks", () => {
+    const { solver: _solver, ...without } = BASE;
+    expect(diffPaths({ ...BASE, detector: { corners: { min: 33 } } }, BASE)).toEqual(["detector.corners.min"]);
+    expect(diffPaths(without, BASE)).toEqual(Object.keys(BASE.solver).map((key) => `solver.${key}`));
+    // An empty block is still a difference of its own.
+    expect(diffPaths({ ...BASE, detector: {} }, BASE)).toEqual(["detector"]);
+  });
+
   it("is one path when the values are different kinds", () => {
     expect(diffPaths({ a: [1] }, { a: { 0: 1 } })).toEqual(["a"]);
     expect(diffPaths({ a: 1 }, { a: null })).toEqual(["a"]);

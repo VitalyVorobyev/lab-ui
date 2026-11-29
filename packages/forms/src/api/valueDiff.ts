@@ -4,7 +4,8 @@
  *
  * Paths are the ones `getAtPath` reads. A value and its baseline are compared structurally:
  * objects by key (a key missing on one side differs from a key present on the other, even
- * if the present value is `null`), arrays by index when they have the same length, and by
+ * if the present value is `null`; an object present on one side only differs at each of its
+ * leaves), arrays by index when they have the same length, and by
  * the array as a whole when they do not (its elements have no shared identity to match).
  */
 
@@ -31,7 +32,14 @@ export function diffPaths(current: unknown, baseline: unknown, path = ""): strin
       const inCurrent = Object.hasOwn(current, key);
       const inBaseline = Object.hasOwn(baseline, key);
       const child = joinPath(path, key);
-      return inCurrent && inBaseline ? diffPaths(current[key], baseline[key], child) : [child];
+      if (inCurrent && inBaseline) return diffPaths(current[key], baseline[key], child);
+      // A block on one side only: its leaves differ, each at its own path, so a field the
+      // first edit created (an implicit block) is marked where it is, not only as the block.
+      const only = inCurrent ? current[key] : baseline[key];
+      if (isRecord(only) && Object.keys(only).length > 0) {
+        return inCurrent ? diffPaths(only, {}, child) : diffPaths({}, only, child);
+      }
+      return [child];
     });
   }
   if (Array.isArray(current) && Array.isArray(baseline) && current.length === baseline.length) {
