@@ -312,6 +312,8 @@ function LitCell() {
  */
 export const Lit: StoryObj = {
   render: () => <LitCell />,
+  // Soft shadows and the room environment are slow on a CI runner's software GPU.
+  parameters: { testTimeout: 90_000 },
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector("canvas")).not.toBeNull());
     await waitFor(() => expect(litRuntime?.frame("arm/link1")?.children.length).toBeGreaterThan(0));

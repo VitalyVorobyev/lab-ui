@@ -8,6 +8,9 @@
  *     // src/stories.test.tsx
  *     import { runStories } from "@vitavision/config-vitest/stories";
  *     runStories(import.meta.glob("./**\/*.stories.tsx", { eager: true }), { decorators: [...] });
+ *
+ * A story that is slow to render on a software GPU (a CI runner) can raise its own test timeout
+ * with `parameters: { testTimeout: 60_000 }` (milliseconds); the others keep the default.
  */
 
 import { composeStories, setProjectAnnotations } from "@storybook/react-vite";
@@ -29,11 +32,17 @@ export function runStories(modules, annotations = {}) {
     const title = module.default?.title ?? path;
     describe(title, () => {
       for (const [name, Story] of Object.entries(composeStories(module))) {
-        it(name, async () => {
-          mounted = document.createElement("div");
-          document.body.append(mounted);
-          await /** @type {any} */ (Story).run({ canvasElement: mounted });
-        });
+        /** @type {number | undefined} */
+        const timeout = /** @type {any} */ (Story).parameters?.testTimeout;
+        it(
+          name,
+          async () => {
+            mounted = document.createElement("div");
+            document.body.append(mounted);
+            await /** @type {any} */ (Story).run({ canvasElement: mounted });
+          },
+          timeout,
+        );
       }
     });
   }
