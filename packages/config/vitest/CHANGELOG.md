@@ -1,5 +1,11 @@
 # @vitavision/config-vitest
 
+## 0.5.0
+
+### Minor Changes
+
+- d111477: `runStories` reads a story's `parameters.testTimeout` (milliseconds) and uses it as that story's test timeout, so a story that is slow on a software GPU can ask for more time without raising it for every story.
+
 ## 0.4.1
 
 ### Patch Changes
