@@ -17,6 +17,7 @@ import { Object3D } from 'three';
 import { PerspectiveCamera } from 'three';
 import { Points } from 'three';
 import { PointsMaterial } from 'three';
+import { Texture } from 'three';
 import { Vector3 } from 'three';
 import { WebGLRenderer } from 'three';
 import { WebGLRenderTarget } from 'three';
@@ -89,6 +90,9 @@ export interface CaptureMarker {
 
 // @public
 export function composeIso3(a: Iso3Wire, b: Iso3Wire): Iso3;
+
+// @public
+export function createRoomEnvironment(renderer: WebGLRenderer, options?: RoomEnvironmentOptions): RoomEnvironmentMap;
 
 // @public
 export const CV_TO_GL: Readonly<Matrix4>;
@@ -263,6 +267,17 @@ export interface RobotVisuals {
 }
 
 // @public
+export interface RoomEnvironmentMap {
+    dispose(): void;
+    texture: Texture;
+}
+
+// @public
+export interface RoomEnvironmentOptions {
+    blur?: number;
+}
+
+// @public
 export function rpyFromQuaternion(rotation: ArrayLike<number>): [number, number, number];
 
 // @public
@@ -302,6 +317,15 @@ export interface SensorViewOptions {
 
 // @public
 export function setLayer(root: Object3D, layer: number): void;
+
+// @public
+export function setShadowFlags(roots: Iterable<Object3D>, flags: ShadowFlags): void;
+
+// @public
+export interface ShadowFlags {
+    cast?: boolean;
+    receive?: boolean;
+}
 
 // @public
 export class TargetBoard extends Group {

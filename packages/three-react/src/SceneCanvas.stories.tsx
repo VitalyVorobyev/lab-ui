@@ -41,6 +41,10 @@ colours of the current theme. Everything inside is in world coordinates (metres)
 
 - **Props:** \`eye\` and \`target\` set the opening view, \`up\` the world's up axis (\`[0, -1, 0]\` for a camera-frame
   scene), \`fov\`, \`clip\` and \`grid\` the projection and the ground grid. Size it with \`className\`; the canvas fills it.
+- **Lit scenes:** opt in to \`shadows\` (\`true\`, or \`"soft"\` for wide penumbrae), \`environment="room"\` for
+  image-based lighting from a studio room built on the GPU (nothing is fetched) with \`environmentIntensity\`,
+  \`toneMapping\` (\`"aces"\` by default, \`"neutral"\` or \`"none"\`) and \`exposure\`, and a \`background\` colour.
+  \`lighting="none"\` drops the built-in ambient and key lights for lights of your own. See the lit robot cell.
 - **Keyboard:** with \`keyboard\` (the default) the view is a tab stop. Left and Right orbit about the up axis, Up and
   Down tilt over the target (5° a press, 15° with Shift), \`+\` and \`-\` zoom, and \`0\` returns to the opening view.
   Keys with Ctrl, Cmd or Alt are left to the browser. \`keyboard={false}\` makes it pointer-only, for a small preview

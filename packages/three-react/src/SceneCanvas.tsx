@@ -1,5 +1,5 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { GIZMO_LAYER, Z_UP, setLayer } from "@vitavision/three";
+import { GIZMO_LAYER, Z_UP, createRoomEnvironment, setLayer } from "@vitavision/three";
 import {
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -10,7 +10,17 @@ import {
   useMemo,
   useRef,
 } from "react";
-import { GridHelper, Vector3 } from "three";
+import {
+  ACESFilmicToneMapping,
+  GridHelper,
+  NeutralToneMapping,
+  NoToneMapping,
+  PCFShadowMap,
+  type ToneMapping,
+  VSMShadowMap,
+  Vector3,
+  type WebGLShadowMap,
+} from "three";
 import { OrbitControls as ThreeOrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
 import { useSceneColors } from "./colors";
@@ -45,7 +55,52 @@ export interface SceneCanvasProps {
    * view to the pointer: no tab stop and no key handling.
    */
   keyboard?: boolean;
+  /**
+   * The built-in lights: `"default"` (an ambient light at 1.2 and a key light at 1.8 from above
+   * the front right) or `"none"`, for a scene that brings its own lights. Neither built-in light
+   * casts shadows. Default `"default"`.
+   */
+  lighting?: "default" | "none";
+  /**
+   * Shadow mapping. `true` filters shadow edges by each light's `shadow.radius`; `"soft"` uses
+   * variance shadow maps, blurred by `shadow.radius` and `shadow.blurSamples`, for wide penumbrae.
+   * Shadows also need a light with `castShadow` and meshes with `castShadow` / `receiveShadow`.
+   * Default `false`.
+   */
+  shadows?: boolean | "soft";
+  /**
+   * Image-based lighting: `"room"` lights the scene with a neutral studio room built on the GPU
+   * (nothing is fetched), so metal and glossy materials have something to reflect. It sets the
+   * scene's environment only; the background stays a flat colour. Default `"none"`.
+   */
+  environment?: "none" | "room";
+  /** Strength of the environment lighting. Default 1. */
+  environmentIntensity?: number;
+  /** Background colour, any CSS colour. Default: the theme's background. */
+  background?: string;
+  /**
+   * How rendered colours map to the screen: `"aces"` (filmic, the default), `"neutral"` (keeps
+   * material colours closer to their base colour) or `"none"`.
+   */
+  toneMapping?: "aces" | "neutral" | "none";
+  /** Exposure applied before tone mapping. Default 1. */
+  exposure?: number;
 }
+
+const TONE_MAPPINGS: Record<NonNullable<SceneCanvasProps["toneMapping"]>, ToneMapping> = {
+  aces: ACESFilmicToneMapping,
+  neutral: NeutralToneMapping,
+  none: NoToneMapping,
+};
+
+/*
+ * The renderer's shadow map settings for `shadows`. Passed as objects: the canvas's own `true`
+ * and `"soft"` select a shadow map type this three.js no longer has (it warns and falls back).
+ */
+const SHADOW_MAPS: Record<"hard" | "soft", Partial<WebGLShadowMap>> = {
+  hard: { type: PCFShadowMap },
+  soft: { type: VSMShadowMap },
+};
 
 /** One arrow-key step, and one with Shift, in radians. */
 const STEP = (5 * Math.PI) / 180;
@@ -69,6 +124,10 @@ const VISUALLY_HIDDEN: CSSProperties = {
  * A Z-up 3D viewport in the theme's scene colours: orbit controls, a ground grid in the world XY
  * plane, and ambient plus key lighting. Everything inside is in world coordinates (metres).
  *
+ * For a lit, realistic scene, opt in to `shadows`, an `environment` for image-based lighting,
+ * `toneMapping` and `exposure`, and replace the built-in lights with `lighting="none"` and lights
+ * of your own. Left out, each keeps the plain look above.
+ *
  * The wrapper is a `group` announced as a "3D view" and named by `label`. With `keyboard`
  * (the default) it is focusable and describes its keys to assistive technology; the camera
  * then moves with the arrow keys, `+`, `-` and `0` as well as with the pointer.
@@ -85,6 +144,13 @@ export function SceneCanvas({
   className,
   label = "3D scene",
   keyboard = true,
+  lighting = "default",
+  shadows = false,
+  environment = "none",
+  environmentIntensity = 1,
+  background,
+  toneMapping = "aces",
+  exposure = 1,
 }: SceneCanvasProps) {
   const colors = useSceneColors();
   const controlsRef = useRef<ThreeOrbitControls | null>(null);
@@ -149,22 +215,69 @@ export function SceneCanvas({
       <Canvas
         camera={{ position: [...eye], up: [...up], near: clip[0], far: clip[1], fov }}
         dpr={[1, 2]}
+        shadows={shadows === false ? false : SHADOW_MAPS[shadows === "soft" ? "soft" : "hard"]}
         {...(onPointerMissed ? { onPointerMissed } : {})}
-        style={{ background: colors.background }}
+        style={{ background: background ?? colors.background }}
         onCreated={({ camera, raycaster }) => {
           // The viewport shows gizmos and picks through them; sensor views see only the world.
           camera.layers.enable(GIZMO_LAYER);
           raycaster.layers.enable(GIZMO_LAYER);
         }}
       >
-        <ambientLight intensity={1.2} />
-        <directionalLight position={[2, -3, 4]} intensity={1.8} />
+        {lighting === "default" && (
+          <>
+            <ambientLight intensity={1.2} />
+            <directionalLight position={[2, -3, 4]} intensity={1.8} />
+          </>
+        )}
+        <ApplyToneMapping mapping={TONE_MAPPINGS[toneMapping]} exposure={exposure} />
+        {environment === "room" && <RoomEnvironment intensity={environmentIntensity} />}
         {grid > 0 && <Grid size={grid} up={up} />}
         <OrbitControls target={target} controlsRef={controlsRef} />
         {children}
       </Canvas>
     </div>
   );
+}
+
+function ApplyToneMapping({ mapping, exposure }: { mapping: ToneMapping; exposure: number }) {
+  const gl = useThree((s) => s.gl);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    // Materials pick up a new tone mapping by themselves: the renderer recompiles them.
+    // oxlint-disable-next-line react/immutability -- the renderer and scene in the R3F store are three.js objects, set in place by design
+    gl.toneMapping = mapping;
+    gl.toneMappingExposure = exposure;
+    invalidate();
+  }, [gl, mapping, exposure, invalidate]);
+  return null;
+}
+
+function RoomEnvironment({ intensity }: { intensity: number }) {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    const map = createRoomEnvironment(gl);
+    // oxlint-disable-next-line react/immutability -- the renderer and scene in the R3F store are three.js objects, set in place by design
+    scene.environment = map.texture;
+    invalidate();
+    return () => {
+      if (scene.environment === map.texture) scene.environment = null;
+      map.dispose();
+      invalidate();
+    };
+  }, [gl, scene, invalidate]);
+  useEffect(() => {
+    // oxlint-disable-next-line react/immutability -- the renderer and scene in the R3F store are three.js objects, set in place by design
+    scene.environmentIntensity = intensity;
+    invalidate();
+    // Back to the default when the environment goes.
+    return () => {
+      scene.environmentIntensity = 1;
+    };
+  }, [scene, intensity, invalidate]);
+  return null;
 }
 
 function Grid({ size, up }: { size: number; up: readonly [number, number, number] }) {

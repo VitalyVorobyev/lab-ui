@@ -10,6 +10,7 @@ import { FrameTreeRuntime } from '@vitavision/three';
 import { JSX } from 'react';
 import { LightShapeLike } from '@vitavision/three';
 import { MeshLoader } from '@vitavision/three';
+import { Object3D } from 'three';
 import { ReactNode } from 'react';
 import { RemapTable } from '@vitavision/three';
 import { RobotVisual } from '@vitavision/three';
@@ -104,12 +105,16 @@ export function Robot(input: RobotProps): JSX;
 // @public
 export interface RobotProps {
     axes?: readonly string[];
+    castShadow?: boolean;
+    decorate?: ((link: string, object: Object3D) => void) | undefined;
     id: string;
     loader?: MeshLoader;
+    materials?: "theme" | "source";
     onLoaded?: ((failed: {
         link: string;
         error: string;
     }[]) => void) | undefined;
+    receiveShadow?: boolean;
     resolve: (meshPath: string) => string;
     visuals: readonly RobotVisual[];
 }
@@ -119,16 +124,23 @@ export function SceneCanvas(input: SceneCanvasProps): JSX;
 
 // @public
 export interface SceneCanvasProps {
+    background?: string;
     children?: ReactNode;
     className?: string;
     clip?: readonly [number, number];
+    environment?: "none" | "room";
+    environmentIntensity?: number;
+    exposure?: number;
     eye?: readonly [number, number, number];
     fov?: number;
     grid?: number;
     keyboard?: boolean;
     label?: string;
+    lighting?: "default" | "none";
     onPointerMissed?: (() => void) | undefined;
+    shadows?: boolean | "soft";
     target?: readonly [number, number, number];
+    toneMapping?: "aces" | "neutral" | "none";
     up?: readonly [number, number, number];
 }
 
