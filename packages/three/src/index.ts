@@ -25,6 +25,7 @@ export {
 } from "./conventions";
 export { disposeObject } from "./dispose";
 export { GIZMO_LAYER, PHYSICAL_LAYER, setLayer } from "./layers";
+export { type RoomEnvironmentMap, type RoomEnvironmentOptions, type ShadowFlags, createRoomEnvironment, setShadowFlags } from "./lighting";
 export { type CanonicalPinhole, type PixelCentre, type RemapTable, SensorView, type SensorViewOptions } from "./sensorView";
 export { type BakedSampleLike, type BakedScenarioLike, type CaptureMarker, FrameTreeRuntime, WORLD } from "./frameTree";
 export { Axes, type AxesColors } from "./primitives/axes";

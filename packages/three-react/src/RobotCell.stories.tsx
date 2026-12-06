@@ -9,7 +9,7 @@ import {
 } from "@vitavision/three";
 import { useMemo, useState } from "react";
 import { expect, waitFor } from "storybook/test";
-import { BoxGeometry, Color, type LineLoop, Mesh, MeshBasicMaterial, type SphereGeometry } from "three";
+import { BoxGeometry, Color, type LineLoop, Mesh, MeshBasicMaterial, MeshStandardMaterial, type SphereGeometry } from "three";
 
 import { AtFrame, FrameTree, type PlayheadSource } from "./FrameTree";
 import { CameraFrustum, FrameAxes, LaserFan, LightGizmo, TargetBoard } from "./gizmos";
@@ -225,5 +225,102 @@ export const CameraFrame: StoryObj = {
   ),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector("canvas")).not.toBeNull());
+  },
+};
+
+/** Link meshes that carry their own material, as a glTF file's would: brushed metal. */
+const metalLoader: MeshLoader = {
+  load: () =>
+    Promise.resolve(
+      new Mesh(
+        // Standing on its link frame rather than centred on it.
+        new BoxGeometry(0.08, 0.08, 0.2).translate(0, 0, 0.1),
+        new MeshStandardMaterial({ color: "#b8bcc2", metalness: 0.9, roughness: 0.35 }),
+      ),
+    ),
+};
+
+/** Colours `decorate` gives each link. */
+const LINK_COLORS: Record<string, string> = { base: "#3a3f47", link1: "#e8762b" };
+
+/** The runtime the lit story built — how its `play` reaches it. */
+let litRuntime: FrameTreeRuntime | undefined;
+
+function LitCell() {
+  const baked = useMemo(() => orbitScenario(), []);
+  const playhead = useMemo<PlayheadSource>(() => ({ get: () => 5 }), []);
+  return (
+    <SceneCanvas
+      className="h-96 w-full"
+      eye={[0.9, -0.8, 0.6]}
+      target={[0.1, 0.05, 0.1]}
+      grid={0}
+      label="Lit robot cell"
+      lighting="none"
+      shadows="soft"
+      environment="room"
+      environmentIntensity={0.5}
+      toneMapping="neutral"
+      exposure={0.9}
+    >
+      <hemisphereLight args={["#ffffff", "#6b7079", 0.4]} />
+      <directionalLight
+        position={[-0.3, 1.1, 1.3]}
+        intensity={2}
+        castShadow
+        shadow-mapSize={[1024, 1024]}
+        shadow-radius={6}
+        shadow-blurSamples={12}
+        shadow-camera-left={-1}
+        shadow-camera-right={1}
+        shadow-camera-top={1}
+        shadow-camera-bottom={-1}
+      />
+      <mesh receiveShadow>
+        <planeGeometry args={[2, 2]} />
+        <meshStandardMaterial color="#a4a8ae" roughness={0.9} />
+      </mesh>
+      <FrameTree baked={baked} playhead={playhead} onRuntime={(r) => (litRuntime = r)}>
+        <Robot
+          id="arm"
+          visuals={[
+            { link: "base", mesh: "base.glb" },
+            { link: "link1", mesh: "link1.glb" },
+          ]}
+          resolve={(p) => p}
+          loader={metalLoader}
+          materials="source"
+          castShadow
+          receiveShadow
+          decorate={(link, object) => {
+            if (object instanceof Mesh) (object.material as MeshStandardMaterial).color.set(LINK_COLORS[link] ?? "gray");
+          }}
+        />
+      </FrameTree>
+      <group position={[0.3, 0.25, 0.001]}>
+        <TargetBoard width={0.25} height={0.175} checker={{ cols: 10, rows: 7 }} />
+      </group>
+    </SceneCanvas>
+  );
+}
+
+/**
+ * A lit cell: the robot keeps its own materials (`materials="source"`, recoloured per link by
+ * `decorate`), casts soft shadows on the floor (`shadows="soft"`, `castShadow`, `receiveShadow`),
+ * and reflects a studio room (`environment="room"`) under neutral tone mapping. The scene brings
+ * its own lights (`lighting="none"`).
+ */
+export const Lit: StoryObj = {
+  render: () => <LitCell />,
+  // Soft shadows and the room environment are slow on a CI runner's software GPU.
+  parameters: { testTimeout: 90_000 },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector("canvas")).not.toBeNull());
+    await waitFor(() => expect(litRuntime?.frame("arm/link1")?.children.length).toBeGreaterThan(0));
+    const link = litRuntime!.frame("arm/link1")!.children[0] as Mesh;
+    await waitFor(() => expect(link.castShadow && link.receiveShadow).toBe(true));
+    const material = link.material as MeshStandardMaterial;
+    await expect(material.metalness).toBe(0.9);
+    await expect(material.color.equals(new Color(LINK_COLORS.link1))).toBe(true);
   },
 };

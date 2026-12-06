@@ -31,10 +31,16 @@ tokens at runtime.
   lights. `up`, `fov` and `clip` suit other scenes (`up={[0, -1, 0]}` for a camera-frame, CV
   scene). Its camera and raycaster enable `GIZMO_LAYER`. The view is a labelled group and a
   tab stop: arrow keys orbit and tilt (Shift for larger steps), `+` and `-` zoom, `0` returns
-  to the opening view. `keyboard={false}` makes it pointer-only.
+  to the opening view. `keyboard={false}` makes it pointer-only. For a lit, realistic scene,
+  opt in to `shadows` (`true` or `"soft"`), `environment="room"` (image-based lighting, nothing
+  fetched) with `environmentIntensity`, `toneMapping` (`"aces"`, `"neutral"`, `"none"`) and
+  `exposure`, a `background` colour, and `lighting="none"` to bring your own lights.
 - `FrameTree` / `AtFrame` / `useFrameTree` — a baked scenario as a frame graph; children of
   `AtFrame` live in that frame.
-- `Robot`, `CameraFrustum`, `LaserFan`, `TargetBoard`, `LightGizmo`, `FrameAxes`.
+- `Robot` — link meshes on their link frames, in one theme material or, with
+  `materials="source"`, in the mesh files' own; `castShadow`, `receiveShadow`, and `decorate`
+  (called once per loaded link mesh, e.g. to add textures).
+- `CameraFrustum`, `LaserFan`, `TargetBoard`, `LightGizmo`, `FrameAxes`.
 - `PointCloud` — many points as one draw call (`positions`, optional per-point `colors`, `size` in pixels or metres,
   `opacity`); the `fg` token by default; viewer-only unless `physical`; not pickable.
 - `SensorImage` — a camera's calibrated image of the enclosing `FrameTree` (a `SensorView`

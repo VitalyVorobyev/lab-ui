@@ -1,13 +1,22 @@
 import { type RootState, useFrame, useThree } from "@react-three/fiber";
 import { cleanup, render } from "@testing-library/react";
 import { StrictMode, useEffect } from "react";
-import { Vector3 } from "three";
+import {
+  ACESFilmicToneMapping,
+  type Light,
+  NeutralToneMapping,
+  NoToneMapping,
+  type Object3D,
+  PCFShadowMap,
+  VSMShadowMap,
+  Vector3,
+} from "three";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { AtFrame, FrameTree } from "./FrameTree";
 import { CameraFrustum } from "./gizmos";
-import { SceneCanvas } from "./SceneCanvas";
+import { SceneCanvas, type SceneCanvasProps } from "./SceneCanvas";
 
 // Tailwind is not compiled here; the canvas only renders once its box has a size.
 const style = document.createElement("style");
@@ -39,6 +48,9 @@ function Frames({ onFrame }: { onFrame: () => void }) {
 
 /** A WebGL canvas can take seconds to boot on a loaded CI runner; the default 1 s is too tight. */
 const WAIT = { timeout: 10_000 };
+/** Building the room environment and soft shadows takes seconds on a CI runner's software GPU. */
+const SLOW_WAIT = { timeout: 30_000 };
+const SLOW_TEST_MS = 90_000;
 
 describe("SceneCanvas", () => {
   it("picks gizmos placed in a frame on GIZMO_LAYER", async () => {
@@ -155,5 +167,95 @@ describe("SceneCanvas", () => {
     view.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(false);
     expect(root!.camera.position.equals(at)).toBe(true);
+  });
+
+  describe("lighting", () => {
+    const lights = (scene: Object3D) => {
+      const found: Light[] = [];
+      scene.traverse((o) => {
+        if ((o as Light).isLight) found.push(o as Light);
+      });
+      return found;
+    };
+    const wrapper = (container: HTMLElement) => container.querySelector("canvas")!.parentElement!.parentElement!;
+
+    it("keeps the plain look by default", async () => {
+      let root: RootState | undefined;
+      const { container } = render(
+        <SceneCanvas className="viewport">
+          <Probe onState={(s) => (root = s)} />
+        </SceneCanvas>,
+      );
+      await vi.waitFor(() => expect(root).toBeDefined(), WAIT);
+      const { gl, scene } = root!;
+      expect(lights(scene).map((l) => [l.type, l.intensity, l.castShadow])).toEqual([
+        ["AmbientLight", 1.2, false],
+        ["DirectionalLight", 1.8, false],
+      ]);
+      expect(gl.shadowMap.enabled).toBe(false);
+      expect(scene.environment).toBeNull();
+      expect(scene.environmentIntensity).toBe(1);
+      expect(gl.toneMapping).toBe(ACESFilmicToneMapping);
+      expect(gl.toneMappingExposure).toBe(1);
+      expect(wrapper(container).style.background).not.toBe("");
+    });
+
+    it(
+      "opts in to shadows, a room environment, tone mapping, exposure and a background",
+      async () => {
+        let root: RootState | undefined;
+        const scene = (props: Partial<SceneCanvasProps>) => (
+          <SceneCanvas className="viewport" {...props}>
+            <Probe onState={(s) => (root = s)} />
+          </SceneCanvas>
+        );
+        const { container, rerender, unmount } = render(
+          scene({
+            lighting: "none",
+            shadows: true,
+            environment: "room",
+            environmentIntensity: 0.6,
+            toneMapping: "neutral",
+            exposure: 0.8,
+            background: "rgb(10, 20, 30)",
+          }),
+        );
+        await vi.waitFor(() => expect(root).toBeDefined(), WAIT);
+        const { gl, scene: world } = root!;
+        expect(lights(world)).toEqual([]);
+        expect(gl.shadowMap.enabled).toBe(true);
+        expect(gl.shadowMap.type).toBe(PCFShadowMap);
+        await vi.waitFor(() => expect(world.environment).not.toBeNull(), SLOW_WAIT);
+        const map = world.environment!;
+        expect((map as { isPMREMTexture?: boolean }).isPMREMTexture).toBe(true);
+        expect(world.background).toBeNull();
+        expect(world.environmentIntensity).toBe(0.6);
+        expect(gl.toneMapping).toBe(NeutralToneMapping);
+        expect(gl.toneMappingExposure).toBe(0.8);
+        expect(wrapper(container).style.background).toBe("rgb(10, 20, 30)");
+
+        rerender(scene({ lighting: "none", shadows: "soft", environment: "room", toneMapping: "none" }));
+        expect(gl.shadowMap.type).toBe(VSMShadowMap);
+        expect(gl.toneMapping).toBe(NoToneMapping);
+        expect(gl.toneMappingExposure).toBe(1);
+        expect(world.environmentIntensity).toBe(1);
+        expect(world.environment).toBe(map);
+
+        // Dropping the environment unsets it and frees its GPU memory.
+        const textures = gl.info.memory.textures;
+        rerender(scene({ lighting: "none" }));
+        expect(world.environment).toBeNull();
+        expect(gl.info.memory.textures).toBe(textures - 1);
+        expect(gl.shadowMap.enabled).toBe(false);
+        expect(gl.toneMapping).toBe(ACESFilmicToneMapping);
+
+        rerender(scene({ environment: "room" }));
+        await vi.waitFor(() => expect(world.environment).not.toBeNull(), SLOW_WAIT);
+        expect(gl.info.memory.textures).toBe(textures);
+        unmount();
+        expect(world.environment).toBeNull();
+      },
+      SLOW_TEST_MS,
+    );
   });
 });
