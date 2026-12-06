@@ -103,7 +103,7 @@
     },
     "packages/config/vitest": {
       "name": "@vitavision/config-vitest",
-      "version": "0.4.1",
+      "version": "0.5.0",
       "peerDependencies": {
         "@storybook/react-vite": "^10.6.0",
         "@testing-library/react": "^16.3.0",
@@ -167,7 +167,7 @@
     },
     "packages/three": {
       "name": "@vitavision/three",
-      "version": "0.2.2",
+      "version": "0.3.0",
       "devDependencies": {
         "@types/three": "0.187.0",
         "three": "0.187.0",
@@ -178,7 +178,7 @@
     },
     "packages/three-react": {
       "name": "@vitavision/three-react",
-      "version": "0.2.2",
+      "version": "0.3.0",
       "dependencies": {
         "@vitavision/three": "workspace:^",
       },
