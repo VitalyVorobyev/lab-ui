@@ -37,7 +37,11 @@ export interface RobotProps {
   materials?: "theme" | "source";
   /** Whether the link meshes cast shadows (see `SceneCanvas`'s `shadows`). Default `false`. */
   castShadow?: boolean;
-  /** Whether the link meshes receive shadows, their own included. Default `false`. */
+  /**
+   * Whether the link meshes receive shadows, their own included. Default `false`. Under
+   * `SceneCanvas` `shadows="soft"` a receiving mesh also casts (three.js VSM), whatever
+   * `castShadow` says.
+   */
   receiveShadow?: boolean;
   /**
    * Called once for each loaded link mesh, after it is attached to its frame and its material

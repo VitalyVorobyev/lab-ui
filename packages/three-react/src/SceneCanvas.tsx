@@ -65,7 +65,8 @@ export interface SceneCanvasProps {
    * Shadow mapping. `true` filters shadow edges by each light's `shadow.radius`; `"soft"` uses
    * variance shadow maps, blurred by `shadow.radius` and `shadow.blurSamples`, for wide penumbrae.
    * Shadows also need a light with `castShadow` and meshes with `castShadow` / `receiveShadow`.
-   * Default `false`.
+   * With `"soft"`, three.js also draws every mesh that *receives* shadows into the shadow map, so
+   * a receiver casts a shadow even when its `castShadow` is `false`. Default `false`.
    */
   shadows?: boolean | "soft";
   /**
