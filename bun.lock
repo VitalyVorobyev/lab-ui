@@ -167,7 +167,7 @@
     },
     "packages/three": {
       "name": "@vitavision/three",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "devDependencies": {
         "@types/three": "0.187.0",
         "three": "0.188.0",
@@ -178,7 +178,7 @@
     },
     "packages/three-react": {
       "name": "@vitavision/three-react",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "dependencies": {
         "@vitavision/three": "workspace:^",
       },
