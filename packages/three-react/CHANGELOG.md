@@ -1,5 +1,13 @@
 # @vitavision/three-react
 
+## 0.3.2
+
+### Patch Changes
+
+- d1df9fe: `AtFrame` keeps its content in the scene when `FrameTree` gets a new `baked`. React Three Fiber's
+  portal, given another container, mounted the content into the previous frame tree, so it vanished.
+  The content of `AtFrame` now mounts anew for every new `baked`.
+
 ## 0.3.1
 
 ### Patch Changes
