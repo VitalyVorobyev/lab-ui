@@ -1,6 +1,6 @@
 import { type ComputeFunction, createPortal, useFrame, useThree } from "@react-three/fiber";
 import { type BakedScenarioLike, FrameTreeRuntime } from "@vitavision/three";
-import { createContext, type ReactNode, use, useEffect, useMemo, useRef } from "react";
+import { createContext, Fragment, type ReactNode, use, useEffect, useMemo, useRef } from "react";
 
 const RuntimeContext = createContext<FrameTreeRuntime | null>(null);
 
@@ -69,7 +69,7 @@ export interface AtFrameProps {
 
 /**
  * Renders `children` in frame `name` of the enclosing {@link FrameTree}: they move with it.
- * Renders nothing for an unknown frame.
+ * Renders nothing for an unknown frame. A new `baked` mounts `children` anew.
  */
 export function AtFrame({ name, children }: AtFrameProps) {
   const frame = useFrameTree().frame(name);
@@ -88,5 +88,8 @@ export function AtFrame({ name, children }: AtFrameProps) {
     }),
     [compute],
   );
-  return frame ? createPortal(children, frame, portalState) : null;
+  if (!frame) return null;
+  // Keyed by the frame's object: a new `baked` builds new ones, and React Three Fiber's portal
+  // (9.8.1), given another container, mounts its content into the previous one.
+  return <Fragment key={frame.uuid}>{createPortal(children, frame, portalState)}</Fragment>;
 }
