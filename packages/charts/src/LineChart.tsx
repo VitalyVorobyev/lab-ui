@@ -14,7 +14,7 @@ import { FLUID_DEFAULT_HEIGHT, Frame, Legend, areaFor, seriesColour, useFluidSiz
 import { Bands, Markers, PlotInteraction, type InteractionProps } from "./interaction";
 import type { Variant } from "./Frame";
 import type { Scale } from "./scale";
-import { extent, linePath, linearScale, logScale } from "./scale";
+import { extent, linePath, linearScale, logScale, onlyPoint } from "./scale";
 
 /** One line of a {@link LineChart}. */
 export interface Series {
@@ -22,7 +22,7 @@ export interface Series {
   name: string;
   /**
    * Points in draw order. A non-finite coordinate lifts the pen rather than bridging the
-   * gap; a single point draws a dot; no points draws nothing but keeps the legend entry.
+   * gap; a single finite point draws a dot; no points draws nothing but keeps the legend entry.
    */
   points: { x: number; y: number }[];
   /** Any CSS colour. Omitted: {@link seriesColour} of the series' index. */
@@ -162,15 +162,10 @@ export function LineChart({
           ),
       )}
       {underlay?.(xScale, yScale)}
-      {coloured.map((entry) =>
-        entry.points.length === 1 ? (
-          <circle
-            key={entry.name}
-            cx={xScale.project(entry.points[0]?.x ?? 0)}
-            cy={yScale.project(entry.points[0]?.y ?? 0)}
-            r={2.5}
-            fill={entry.colour}
-          />
+      {coloured.map((entry) => {
+        const dot = onlyPoint(entry.points);
+        return dot ? (
+          <circle key={entry.name} cx={xScale.project(dot.x)} cy={yScale.project(dot.y)} r={2.5} fill={entry.colour} />
         ) : (
           <path
             key={entry.name}
@@ -181,8 +176,8 @@ export function LineChart({
             strokeLinejoin="round"
             vectorEffect="non-scaling-stroke"
           />
-        ),
-      )}
+        );
+      })}
       {markers && markers.length > 0 && <Markers markers={markers} xScale={xScale} area={plotArea} />}
       {(onHover || onPick || cursor !== undefined) && (
         <PlotInteraction

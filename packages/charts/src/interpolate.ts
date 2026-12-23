@@ -1,5 +1,7 @@
 /** Reading a series between its points. */
 
+import { onlyPoint } from "./scale";
+
 /**
  * A series' value at `x`, linearly interpolated between the points either side, or `null`
  * outside its range or across a gap.
@@ -10,7 +12,10 @@
  */
 export function seriesValueAt(points: readonly { x: number; y: number }[], x: number): number | null {
   if (points.length === 0) return null;
-  if (points.length === 1) return points[0]!.x === x ? points[0]!.y : null;
+  if (points.length === 1) {
+    const point = onlyPoint(points);
+    return point?.x === x ? point.y : null;
+  }
   let lo = 0;
   let hi = points.length - 1;
   if (x < points[lo]!.x || x > points[hi]!.x) return null;
