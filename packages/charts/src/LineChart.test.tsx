@@ -52,6 +52,14 @@ describe("LineChart", () => {
     expect(container.querySelectorAll("circle")).toHaveLength(1);
   });
 
+  it("draws nothing for a single point that is a gap", () => {
+    const { container } = render(<LineChart label="One gap" series={[{ name: "lr", points: [{ x: 0, y: Number.NaN }] }]} />);
+
+    expect(container.querySelectorAll("circle")).toHaveLength(0);
+    expect(paths(container)[0]?.getAttribute("d")).toEqual("");
+    expect(screen.getByText("lr")).toBeTruthy();
+  });
+
   it("survives a series that is constant, which a learning rate often is", () => {
     const { container } = render(
       <LineChart

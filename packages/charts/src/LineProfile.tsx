@@ -14,7 +14,7 @@ import type { ReactNode } from "react";
 import { FLUID_DEFAULT_HEIGHT, Frame, Legend, areaFor, seriesColour, useFluidSize } from "./Frame";
 import { Bands, Markers, PlotInteraction, type InteractionProps } from "./interaction";
 import type { Variant } from "./Frame";
-import { extent, linePath, linearScale } from "./scale";
+import { extent, linePath, linearScale, onlyPoint } from "./scale";
 import { toneColor, type MeasureTone } from "@vitavision/ui";
 
 /** One sampled profile of a {@link LineProfile}. */
@@ -127,15 +127,10 @@ export function LineProfile({
       }
     >
       {bands && bands.length > 0 && <Bands bands={bands} xScale={xScale} area={plotArea} />}
-      {coloured.map((entry) =>
-        entry.points.length === 1 ? (
-          <circle
-            key={entry.name}
-            cx={xScale.project(entry.points[0]?.x ?? 0)}
-            cy={yScale.project(entry.points[0]?.y ?? 0)}
-            r={2.5}
-            fill={entry.colour}
-          />
+      {coloured.map((entry) => {
+        const dot = onlyPoint(entry.points);
+        return dot ? (
+          <circle key={entry.name} cx={xScale.project(dot.x)} cy={yScale.project(dot.y)} r={2.5} fill={entry.colour} />
         ) : (
           <path
             key={entry.name}
@@ -146,8 +141,8 @@ export function LineProfile({
             strokeLinejoin="round"
             vectorEffect="non-scaling-stroke"
           />
-        ),
-      )}
+        );
+      })}
 
       {edges.map((edge) => {
         const x = xScale.project(edge.position);

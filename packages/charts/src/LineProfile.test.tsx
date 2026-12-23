@@ -116,6 +116,13 @@ describe("LineProfile", () => {
     expect(container.querySelectorAll("circle")).toHaveLength(1);
   });
 
+  it("draws nothing for a single point that is a gap", () => {
+    const { container } = render(<LineProfile label="One gap" series={[{ name: "a", points: [{ x: 0, y: Number.NaN }] }]} />);
+
+    expect(container.querySelectorAll("circle")).toHaveLength(0);
+    expect(container.querySelector("path")?.getAttribute("d")).toEqual("");
+  });
+
   it("renders an empty profile without throwing", () => {
     const { container } = render(<LineProfile label="Empty" series={[]} />);
 

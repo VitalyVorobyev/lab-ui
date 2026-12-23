@@ -31,6 +31,7 @@ describe("seriesValueAt", () => {
     ).toBeNull();
     expect(seriesValueAt([{ x: 3, y: 7 }], 3)).toBe(7);
     expect(seriesValueAt([{ x: 3, y: 7 }], 4)).toBeNull();
+    expect(seriesValueAt([{ x: 3, y: Number.NaN }], 3)).toBeNull();
     expect(
       seriesValueAt(
         [

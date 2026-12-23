@@ -184,6 +184,15 @@ export function logScale(domain: [number, number], rangeStart: number, rangeEnd:
   };
 }
 
+/**
+ * The point of a series that has only one, or `null` when there are more or it is a gap. A path
+ * through one point is invisible, so the charts draw a dot there.
+ */
+export function onlyPoint(points: readonly { x: number; y: number }[]): { x: number; y: number } | null {
+  const [point] = points;
+  return point && points.length === 1 && Number.isFinite(point.x) && Number.isFinite(point.y) ? point : null;
+}
+
 /** An SVG `d` attribute through the projected points, skipping non-finite ones. */
 export function linePath(points: readonly { x: number; y: number }[], xScale: Scale, yScale: Scale): string {
   const commands: string[] = [];
