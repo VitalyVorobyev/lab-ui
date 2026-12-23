@@ -65,7 +65,7 @@
     },
     "packages/charts": {
       "name": "@vitavision/charts",
-      "version": "0.8.5",
+      "version": "0.8.6",
       "dependencies": {
         "@vitavision/ui": "workspace:^",
       },
