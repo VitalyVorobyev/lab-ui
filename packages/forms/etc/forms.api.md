@@ -289,6 +289,7 @@ export interface SchemaValueFormProps {
     disabled?: boolean | undefined;
     labelPlacement?: LabelPlacement | undefined;
     messages?: FieldMessages | undefined;
+    onRefusedChange?: ((paths: string[]) => void) | undefined;
     onValueChange?: ((next: unknown) => void) | undefined;
     ref?: Ref<HTMLDivElement> | undefined;
     renderField?: RenderField | undefined;

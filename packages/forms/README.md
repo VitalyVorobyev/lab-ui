@@ -49,6 +49,19 @@ that comes from elsewhere, such as a backend.
 <SchemaValueForm schema={schema} value={config} onValueChange={setConfig} baseline={defaults} messages={{ "solver.max_iters": "Must be at most 1000" }} />
 ```
 
+**Refused input**: a number outside its bounds, text that is not a number and JSON that does not parse stay in
+their field with a message until they are corrected or reset, or the value changes from outside. They are not in
+the value. `onRefusedChange` receives the paths of the fields that hold some, to hold back an action on the value:
+
+```tsx
+const [refused, setRefused] = useState<string[]>([]);
+
+<SchemaValueForm schema={schema} value={config} onValueChange={setConfig} onRefusedChange={setRefused} />
+<Button disabled={refused.length > 0} onClick={run}>Run</Button>
+```
+
+A page's own "reset all" discards them with a new `key` on the form.
+
 ## License
 
 Licensed under either of

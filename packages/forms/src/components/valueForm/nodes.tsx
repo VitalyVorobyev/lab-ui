@@ -267,7 +267,7 @@ function UnionNode({ meta, shape, bare }: { meta: FieldMeta; shape: TaggedShape 
   if (absent) body = null;
   else if (shape.kind === "tagged") {
     const variant = activeTagged(shape, value);
-    if (variant !== undefined) body = <ObjectBody path={meta.path} fields={variant.fields} />;
+    if (variant !== undefined) body = <ObjectBody key={variant.tag} path={meta.path} fields={variant.fields} />;
   } else {
     const variant = activeExternal(shape, value);
     if (variant?.payload !== undefined) {

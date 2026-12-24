@@ -10,7 +10,7 @@
  */
 
 import { Disclosure, Section, TooltipProvider, cn } from "@vitavision/ui";
-import { useMemo, useState, type CSSProperties, type Ref } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type Ref } from "react";
 
 import type { JsonSchema } from "../api/schemaNode";
 import { defaultValueForSchema, fieldAt, shapeOf } from "../api/schemaValue";
@@ -47,6 +47,14 @@ export interface SchemaValueFormProps {
    * untouched subtrees are shared with it, and keys the schema does not know are kept.
    */
   onValueChange?: ((next: unknown) => void) | undefined;
+  /**
+   * Called when the set of fields that hold refused input changes, with their dot paths in
+   * alphabetical order: a number outside its bounds, text that is not a number, JSON that does
+   * not parse. Such input stays in its field with a message and is not in the value, so an app
+   * that acts on the value (a "Run" button) can wait until the list is empty. Does not include
+   * `messages`, nor the controls of `renderField`. Called with `[]` when the last one is gone.
+   */
+  onRefusedChange?: ((paths: string[]) => void) | undefined;
   /** Layout the schema cannot carry: groups, labels, units, widgets. */
   ui?: UiSchema | undefined;
   /**
@@ -91,6 +99,27 @@ export interface SchemaValueFormProps {
   ref?: Ref<HTMLDivElement> | undefined;
 }
 
+/**
+ * The paths that hold refused input, reported as they come and go.
+ *
+ * @returns The function a field calls for its path; it never changes.
+ */
+function useRefusedPaths(onRefusedChange: ((paths: string[]) => void) | undefined): FormState["setRefused"] {
+  const latest = useRef(onRefusedChange);
+  useEffect(() => {
+    latest.current = onRefusedChange;
+  }, [onRefusedChange]);
+  const [setRefused] = useState(() => {
+    const paths = new Set<string>();
+    return (path: string, refused: boolean) => {
+      if (refused) paths.add(path);
+      else paths.delete(path);
+      latest.current?.([...paths].sort());
+    };
+  });
+  return setRefused;
+}
+
 /** Controlled when `value` is given, otherwise the form keeps the value itself. */
 function useValue(
   value: unknown,
@@ -119,6 +148,11 @@ function useValue(
  * fixed-length array a row of cells, and anything else a JSON textarea that keeps the last
  * valid value while showing the parse error.
  *
+ * Input a field refuses (a number outside its bounds, JSON that does not parse) stays in the field
+ * with its message, also after leaving it, until it is corrected or reset or the value changes from
+ * outside; `onRefusedChange` tells the app. To discard refused input together with the rest of
+ * the form's state, give the form a new `key`.
+ *
  * The first paragraph of a field's description is its `InfoHint`. Round-trips: a value in,
  * no edits, the same value out — the form never normalises on mount, and an edit changes
  * only the leaf touched.
@@ -131,6 +165,7 @@ export function SchemaValueForm({
   value,
   defaultValue,
   onValueChange,
+  onRefusedChange,
   baseline,
   messages,
   ui = NO_UI,
@@ -150,6 +185,7 @@ export function SchemaValueForm({
     () => (baseline === undefined ? null : { value: baseline, counts: changeCounts(changedLeaves(current, baseline)) }),
     [current, baseline],
   );
+  const setRefused = useRefusedPaths(onRefusedChange);
   const claimed = useMemo(() => new Set((ui.groups ?? []).flatMap((group) => group.fields)), [ui.groups]);
 
   const state: FormState = {
@@ -169,6 +205,7 @@ export function SchemaValueForm({
     claimed,
     baseline: compared,
     messages,
+    setRefused,
   };
 
   const root = shapeOf(schema, schema);

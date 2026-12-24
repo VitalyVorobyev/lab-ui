@@ -428,6 +428,8 @@ export function NumberInput(input: NumberInputProps): JSX.Element;
 export type NumberInputProps = Omit<ComponentProps<"input">, "min" | "max" | "value"> & {
     value?: string | number | readonly string[] | null | undefined;
     onValueChange?: ((value: number) => void) | undefined;
+    validate?: ((value: number) => boolean) | undefined;
+    onRefusedChange?: ((refused: number | null) => void) | undefined;
     onClear?: (() => void) | undefined;
     precision?: number | undefined;
     min?: number | undefined;

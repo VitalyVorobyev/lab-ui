@@ -110,7 +110,8 @@ fields (externally tagged \`{"Huber": {…}}\` and newtype \`{"Fixed": 2}\` as w
 enums — switching seeds the new variant from the schema's defaults); a \`null\`-able block a switch that sets and
 unsets it, and a \`null\`-able number or string an empty control; a list of strings an editable list; a
 fixed-length array a compact row; anything else a JSON textarea that keeps the last valid value while showing
-the parse error. The first paragraph of a field's description is its \`InfoHint\`.
+the parse error. Input that is refused stays in its field with the message, also after leaving it, and
+\`onRefusedChange\` tells the app which fields hold some. The first paragraph of a field's description is its \`InfoHint\`.
 
 What the schema cannot say — grouping, labels, units, a different control — goes in a \`UiSchema\`:
 \`groups\` (a \`Section\`, or a \`Disclosure\` when collapsible) and per-path \`fields\` (\`label\`, \`hint\`,
@@ -279,23 +280,34 @@ export const ListsAndTuples: Story = {
   },
 };
 
-/** An integer field refuses a fraction (and says so); a bound the control cannot express — `exclusiveMinimum` — is enforced by the form. */
+/** An integer field refuses a fraction; a bound the control cannot express, `exclusiveMinimum`, is enforced by the form. What was refused stays with its message after the field is left, and `onRefusedChange` names the fields, so an app can hold back its "Run". */
 export const Validation: Story = {
-  args: { schema: DETECTOR, value: DETECTOR_VALUE, ui: DETECTOR_UI },
-  play: async ({ canvas }) => {
+  args: { schema: DETECTOR, value: DETECTOR_VALUE, ui: DETECTOR_UI, onRefusedChange: fn() },
+  play: async ({ canvas, args }) => {
     const radius = canvas.getByRole("spinbutton", { name: "Radius" });
     await userEvent.clear(radius);
     await userEvent.type(radius, "2.5");
     await expect(canvas.getByRole("alert")).toHaveTextContent("Must be a whole number");
     await expect(canvas.getByTestId("value")).not.toHaveTextContent('"radius": 2.5');
+    await userEvent.tab();
+    await expect(radius).not.toHaveFocus();
+    await expect(radius).toHaveValue(2.5);
+    await expect(radius).toHaveAttribute("aria-invalid", "true");
+    await expect(radius).toHaveAccessibleDescription(/Must be a whole number/);
+    await expect(args.onRefusedChange).toHaveBeenLastCalledWith(["refiner.radius"]);
     await userEvent.clear(radius);
     await userEvent.type(radius, "5");
     await expect(canvas.queryByRole("alert")).toBeNull();
+    await expect(args.onRefusedChange).toHaveBeenLastCalledWith([]);
 
     const nms = canvas.getByRole("spinbutton", { name: "Nms radius" });
     await userEvent.clear(nms);
     await userEvent.type(nms, "0");
     await expect(canvas.getByRole("alert")).toHaveTextContent("Must be > 0");
+    await userEvent.tab();
+    await expect(canvas.getByRole("alert")).toHaveTextContent("Must be > 0");
+    await userEvent.click(nms);
+    await expect(nms).toHaveValue(0);
   },
 };
 
