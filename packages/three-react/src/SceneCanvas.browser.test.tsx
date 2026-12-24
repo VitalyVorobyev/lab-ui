@@ -51,6 +51,11 @@ const WAIT = { timeout: 10_000 };
 /** Building the room environment and soft shadows takes seconds on a CI runner's software GPU. */
 const SLOW_WAIT = { timeout: 30_000 };
 const SLOW_TEST_MS = 90_000;
+/** Wait for the GPU to finish what it was given: reading a pixel does, `gl.finish()` need not. */
+const drain = ({ gl }: RootState) => {
+  const context = gl.getContext();
+  context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, new Uint8Array(4));
+};
 
 describe("SceneCanvas", () => {
   it("picks gizmos placed in a frame on GIZMO_LAYER", async () => {
@@ -252,6 +257,8 @@ describe("SceneCanvas", () => {
         rerender(scene({ environment: "room" }));
         await vi.waitFor(() => expect(world.environment).not.toBeNull(), SLOW_WAIT);
         expect(gl.info.memory.textures).toBe(textures);
+        // The next test would otherwise wait for this environment, inside its own time limit.
+        drain(root!);
         unmount();
         expect(world.environment).toBeNull();
       },
