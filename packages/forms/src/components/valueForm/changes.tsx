@@ -94,6 +94,7 @@ export function Tracked({
   extras,
   span,
   placement,
+  onReset,
   children,
 }: {
   meta: FieldMeta;
@@ -101,6 +102,8 @@ export function Tracked({
   span: string | undefined;
   /** Where the field's label goes: the slot lines up with the control row. */
   placement: "top" | "side";
+  /** Set while the control holds refused input: offers the reset for that too, and drops the input. */
+  onReset?: (() => void) | undefined;
   children: ReactNode;
 }) {
   const form = useForm();
@@ -125,7 +128,7 @@ export function Tracked({
           placement === "top" && byDensity(density, "mt-[1.375rem]", "mt-[1.25rem]"),
         )}
       >
-        {extras.changed && <ResetButton meta={meta} count={extras.changes} />}
+        {(extras.changed || onReset !== undefined) && <ResetButton meta={meta} count={extras.changes} onReset={onReset} />}
       </span>
     </div>
   );
@@ -173,7 +176,17 @@ function ResetIcon() {
  * Puts a field (or a whole block) back to the baseline's value. Its tooltip says what that
  * value is (or, for a block, how many changes it undoes).
  */
-export function ResetButton({ meta, count, className }: { meta: FieldMeta; count: number; className?: string | undefined }) {
+export function ResetButton({
+  meta,
+  count,
+  onReset,
+  className,
+}: {
+  meta: FieldMeta;
+  count: number;
+  onReset?: (() => void) | undefined;
+  className?: string | undefined;
+}) {
   const form = useForm();
   const dense = use(DenseContext);
   const was = getAtPath(form.baseline?.value, meta.path);
@@ -187,7 +200,10 @@ export function ResetButton({ meta, count, className }: { meta: FieldMeta; count
         data-was={text}
         aria-label={`Reset ${meta.label} to baseline`}
         disabled={form.disabled}
-        onClick={() => form.setValue(meta.path, getAtPath(form.baseline?.value, meta.path))}
+        onClick={() => {
+          form.setValue(meta.path, was);
+          onReset?.();
+        }}
         className={cn(
           "inline-grid shrink-0 cursor-pointer place-items-center rounded-control text-signal transition-colors",
           dense ? "size-4" : "size-5",

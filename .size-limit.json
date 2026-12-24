@@ -2,7 +2,7 @@
   {
     "name": "@vitavision/ui",
     "path": "packages/ui/dist/index.js",
-    "limit": "15.8 kB",
+    "limit": "16.1 kB",
     "import": "*",
     "ignore": [
       "@radix-ui/react-checkbox",

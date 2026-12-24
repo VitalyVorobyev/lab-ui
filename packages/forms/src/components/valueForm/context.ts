@@ -5,7 +5,7 @@
  * the containers in between need not know.
  */
 
-import { createContext, use } from "react";
+import { createContext, use, useEffect } from "react";
 
 import type { JsonSchema } from "../../api/schemaNode";
 import type { LabelPlacement, RenderField, UiSchema } from "../../api/uiSchema";
@@ -50,6 +50,8 @@ export interface FormState {
   labelPlacement: LabelPlacement;
   /** The form's default for where descriptions go. */
   descriptionAs: "hint" | "inline" | "none";
+  /** Record whether the field at a path holds input it refused. The same function for the form's lifetime. */
+  setRefused: (path: string, refused: boolean) => void;
   /** Paths a group has claimed, so the ungrouped remainder skips them. */
   claimed: ReadonlySet<string>;
 }
@@ -68,4 +70,20 @@ export function useForm(): FormState {
   const state = use(FormContext);
   if (state === null) throw new Error("A SchemaValueForm field was rendered outside its form.");
   return state;
+}
+
+/**
+ * Tell the form while a field holds input it refused, and that it no longer does when the
+ * field goes away.
+ *
+ * @param path - The field's dot path.
+ * @param refused - Whether the control shows input that is not in the form's value.
+ */
+export function useRefused(path: string, refused: boolean): void {
+  const { setRefused } = useForm();
+  useEffect(() => {
+    if (!refused) return undefined;
+    setRefused(path, true);
+    return () => setRefused(path, false);
+  }, [path, refused, setRefused]);
 }

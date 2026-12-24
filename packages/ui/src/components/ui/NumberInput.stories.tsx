@@ -44,7 +44,9 @@ with each number instead of carried from a label.
 **Number-valued**: pass \`onValueChange\` and \`value\` becomes a number (\`null\` shows empty). The field keeps the
 text being typed while it has focus and reports only finite numbers inside \`[min, max]\`, so clearing a field to
 retype it never passes through 0; Escape restores the value it had on focus, \`precision\` sets the decimals shown at
-rest, and \`onClear\` (optional) hears a field committed empty.
+rest, and \`onClear\` (optional) hears a field committed empty. On leaving, text that was not reported gives way to
+the value; with \`onRefusedChange\` it stays, so the app can show why it was refused. \`validate\` adds a rule to
+\`min\` and \`max\`.
 
 **Accessibility**: the unit is the field's description (\`aria-describedby\`), after the caller's own
 \`aria-describedby\` and before a surrounding \`Field\`'s description; it is \`aria-hidden\` so a wrapping \`<label>\` does not fold it into the

@@ -15,10 +15,9 @@ import {
   Textarea,
   byDensity,
   cn,
-  parseNumber,
   useDensity,
 } from "@vitavision/ui";
-import { use, useState, type ChangeEvent, type ReactNode } from "react";
+import { use, useState, type ReactNode } from "react";
 
 import { firstParagraph } from "../../api/firstParagraph";
 import { checkNumber, numberSpec, rangeText, toShown, toStored } from "../../api/numberSpec";
@@ -29,7 +28,7 @@ import { getAtPath } from "../../api/valuePath";
 import type { FieldWidget } from "../../api/uiSchema";
 import { useChrome, usePlacement, spanClass, type FieldMeta } from "./chrome";
 import { ErrorText, Tracked, useFieldExtras, withNotes } from "./changes";
-import { DenseContext, useForm } from "./context";
+import { DenseContext, useForm, useRefused } from "./context";
 
 /**
  * `required` as the marker shows it: only while the field is empty. A mark on a field that
@@ -76,7 +75,11 @@ export function NumberLeaf({ meta }: { meta: FieldMeta }) {
   const chrome = useChrome(meta, rangeText(spec));
   const placement = usePlacement();
   const extras = useFieldExtras(meta);
-  const [error, setError] = useState<string | undefined>();
+  // The number the control holds but the form did not take (`NaN` for text that is not one).
+  const [refused, setRefused] = useState<number | null>(null);
+  const [resets, setResets] = useState(0);
+  const error = refused === null ? undefined : checkNumber(spec, refused);
+  useRefused(meta.path, refused !== null);
 
   const fallback = meta.schema.default;
   const scale = meta.ui.scale;
@@ -90,15 +93,20 @@ export function NumberLeaf({ meta }: { meta: FieldMeta }) {
   else if (restore && typeof fallback === "number") onClear = () => form.setValue(meta.path, fallback);
   else if (restore) onClear = () => form.setValue(meta.path, defaultValueForSchema(meta.schema, form.schema));
 
-  const judge = (event: ChangeEvent<HTMLInputElement>) => {
-    const text = event.currentTarget.value;
-    const parsed = parseNumber(text);
-    if (text.trim() === "") setError(undefined);
-    else setError(parsed === null ? "Enter a number" : checkNumber(spec, parsed));
+  // The refused text is the control's own, so a reset that leaves the value as it is needs a new control.
+  const discard = () => {
+    setRefused(null);
+    setResets(resets + 1);
   };
 
   return (
-    <Tracked meta={meta} extras={extras} span={spanClass(form.columns, meta.ui, 1)} placement={placement}>
+    <Tracked
+      meta={meta}
+      extras={extras}
+      span={spanClass(form.columns, meta.ui, 1)}
+      placement={placement}
+      onReset={refused === null ? undefined : discard}
+    >
       <Field
         layout={placement}
         label={meta.label}
@@ -108,6 +116,7 @@ export function NumberLeaf({ meta }: { meta: FieldMeta }) {
         error={error ?? extras.error}
       >
         <NumberInput
+          key={resets}
           aria-label={meta.label}
           disabled={form.disabled}
           placeholder={placeholderFor(meta, value, typeof fallback === "number" ? String(toShown(fallback, scale)) : undefined)}
@@ -116,13 +125,10 @@ export function NumberLeaf({ meta }: { meta: FieldMeta }) {
           max={spec.max}
           step={spec.step}
           unit={spec.unit}
-          onChange={judge}
-          onBlur={() => setError(undefined)}
-          onValueChange={(next) => {
-            // The control already holds back what is out of `[min, max]`; the integer rule and
-            // the exclusive bounds are ours.
-            if (checkNumber(spec, next) === undefined) form.setValue(meta.path, toStored(next, scale));
-          }}
+          // The control knows `[min, max]`; the integer rule and the exclusive bounds are ours.
+          validate={(next) => checkNumber(spec, next) === undefined}
+          onRefusedChange={setRefused}
+          onValueChange={(next) => form.setValue(meta.path, toStored(next, scale))}
           onClear={onClear}
         />
       </Field>
@@ -364,6 +370,7 @@ export function JsonLeaf({ meta }: { meta: FieldMeta }) {
     base: canonical,
   }));
   if (draft.base !== canonical) setDraft({ text: pretty(value), error: undefined, base: canonical });
+  useRefused(meta.path, draft.error !== undefined);
 
   const edit = (text: string) => {
     if (text.trim() === "") {

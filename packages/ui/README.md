@@ -146,6 +146,17 @@ quantity that may be unset:
 <NumberInput unit="px" precision={1} min={4} value={roi.width} onValueChange={setWidth} />
 ```
 
+A number it does not report (out of range, or refused by `validate`) gives way to `value` when the
+field is left. With `onRefusedChange` the text stays, marked invalid, so you can say why:
+
+```tsx
+const [refused, setRefused] = useState<number | null>(null);
+
+<Field label="Count" error={refused === null ? undefined : "Enter a whole number of at least 1"}>
+  <NumberInput min={1} validate={Number.isInteger} value={count} onValueChange={setCount} onRefusedChange={setRefused} />
+</Field>
+```
+
 `PoseInput` edits an SE(3) pose in the wire form `{ rotation: [qx, qy, qz, qw], translation:
 [tx, ty, tz] }` as a translation and roll/pitch/yaw in degrees, but does no rotation
 mathematics: the quaternion ↔ angles conversion — and so what "roll, pitch, yaw" means — is
