@@ -4,9 +4,20 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { createRoomEnvironment } from "./lighting";
 
 const renderer = new WebGLRenderer();
-afterAll(() => renderer.dispose());
+afterAll(() => {
+  // Reading a pixel waits for the GPU: the next file would otherwise wait for the last room.
+  const gl = renderer.getContext();
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  renderer.dispose();
+});
 
-describe("createRoomEnvironment", () => {
+/**
+ * One room environment is about 7 s of work for the software GPU of a slow CI runner, and the
+ * first test builds two. The limit is four times that.
+ */
+const ROOM_TEST_MS = 60_000;
+
+describe("createRoomEnvironment", { timeout: ROOM_TEST_MS }, () => {
   it("prefilters a room for image-based lighting without fetching anything", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     // The first build also creates the renderer's own lookup tables: measure from the second.
