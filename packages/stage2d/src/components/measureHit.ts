@@ -348,14 +348,12 @@ export function nearestMeasurePrimitive(
     if (seen[i] === query) return;
     seen[i] = query;
     const reach = radius + boxes[i * 5 + 4]! * screen;
-    if (
-      !(
-        point.x >= boxes[i * 5]! - reach &&
-        point.x <= boxes[i * 5 + 2]! + reach &&
-        point.y >= boxes[i * 5 + 1]! - reach &&
-        point.y <= boxes[i * 5 + 3]! + reach
-      )
-    ) {
+    if (!(
+      point.x >= boxes[i * 5]! - reach &&
+      point.x <= boxes[i * 5 + 2]! + reach &&
+      point.y >= boxes[i * 5 + 1]! - reach &&
+      point.y <= boxes[i * 5 + 3]! + reach
+    )) {
       return;
     }
     const primitive = primitives[i]!;
