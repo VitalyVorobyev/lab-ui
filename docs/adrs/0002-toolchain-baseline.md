@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-09-26 (versions re-read from the npm registry that day, PLAN L1-1)
 - Amended: 2026-10-17. TypeScript 7, Oxlint and oxfmt; B1 resolved (rows re-read that day).
+- Amended: 2026-12-25. Minor and patch updates of the tools this repo installs; what was held is in "Held on 2026-12-25".
 - Data: `tools/inventory/baseline.toml`. The dependency matrix (`docs/measurements/deps.md`) is checked against it.
 
 ## Rule
@@ -12,7 +13,7 @@ the newest compatible version, and record here both the blocker and the event th
 trigger a re-check.
 
 A release is adopted once it has been on npm for two weeks: the rows re-read on 2026-10-17
-take the newest release at least two weeks old that day.
+take the newest release at least two weeks old that day, and so do the rows re-read on 2026-12-25.
 
 This ADR is the only place a version exception may be introduced. A per-repo exception goes
 into `baseline.toml` `[exceptions]` with a link back here.
@@ -21,27 +22,27 @@ into `baseline.toml` `[exceptions]` with a link back here.
 
 | Package | Baseline | Status |
 |---|---|---|
-| react, react-dom, @types/react(-dom) | 19.3.0 | latest |
+| react, react-dom / @types/react / @types/react-dom | 19.3.1 / 19.3.3 / 19.3.0 | newest two weeks old |
 | react-router | 8.4.0 | latest; **replaces react-router-dom** (latest 7.18.4, no 8.x) |
-| typescript | 7.0.2 | latest; the native compiler, see N2 (B1 resolved) |
-| vite / @vitejs/plugin-react | 8.3.1 / 6.1.1 | latest |
-| vitest / @vitest/browser-playwright | 5.0.2 / 5.0.2 | latest |
-| tailwindcss / @tailwindcss/vite | 4.3.3 | latest |
-| oxlint / @oxlint/plugins | 1.86.0, **exact pin** / 1.86.0 | newest two weeks old; JS plugins are alpha and outside semver, so pinned exactly; **replaces eslint**, see N3 |
-| oxlint-tsgolint | 7.0.2003, **exact pin** | newest two weeks old; the type-aware rules; versioned after the TypeScript it embeds; **replaces typescript-eslint** |
-| oxfmt | 0.71.0, **exact pin** | newest two weeks old; 0.x, so pinned exactly; see N4 |
-| storybook, @storybook/{react-vite,addon-docs,addon-a11y} | 10.6.0 | latest |
-| tsdown | 0.23.0, **exact pin** | latest; 0.x, so pinned exactly |
-| three / @types/three | 0.188.0 / 0.187.0, **exact pin** | latest (no @types/three 0.188 yet); three breaks on minor releases |
-| @react-three/fiber / drei | 9.8.1 / 10.7.9 | latest |
-| konva / react-konva | 10.7.0 / 19.3.0 | latest; only until the L6 stage decision |
+| typescript | 7.0.2 | newest two weeks old (7.1 is younger); the native compiler, see N2 (B1 resolved) |
+| vite / @vitejs/plugin-react | 8.4.2 / 6.3.1 | newest two weeks old |
+| vitest / @vitest/browser-playwright | 5.1.2 / 5.1.2 | latest |
+| tailwindcss / @tailwindcss/vite | 4.3.5 | latest |
+| oxlint / @oxlint/plugins | 1.97.0, **exact pin** / 1.97.0 | newest two weeks old; JS plugins are alpha and outside semver, so pinned exactly; **replaces eslint**, see N3 |
+| oxlint-tsgolint | 7.0.2009, **exact pin** | newest two weeks old; the type-aware rules; versioned after the TypeScript it embeds; **replaces typescript-eslint** |
+| oxfmt | 0.82.0, **exact pin** | newest two weeks old; 0.x, so pinned exactly; see N4 |
+| storybook, @storybook/{react-vite,addon-docs,addon-a11y} | 10.6.10 | newest two weeks old in 10.x; 11 is held |
+| tsdown | 0.23.0, **exact pin** | held; 0.x, so pinned exactly |
+| three / @types/three | 0.188.0, **exact pin** | latest; the types follow the three release they describe, without the two weeks; three breaks on minor releases |
+| @react-three/fiber / drei | 9.8.2 / 10.7.9 | latest |
+| konva / react-konva | 10.14.0 / 19.3.0 | konva latest; only until the L6 stage decision |
 | motion | 13.4.4 | latest; replaces framer-motion; apps only, never in `ui` |
-| lucide-react | 1.48.0 | latest |
-| @playwright/test / @axe-core/playwright | 1.63.0 / 4.13.0 | latest |
-| @changesets/cli | 3.0.3 | latest |
-| size-limit | 14.0.1 | latest |
-| @microsoft/api-extractor | 7.59.2 | latest; bundles its own TypeScript 5.9.3 for analysis, see N1 |
-| publint / @arethetypeswrong/cli / knip | 0.3.24 / 0.18.5 / 6.38.0 | latest |
+| lucide-react | 1.48.0 | not re-read on 2026-12-25 |
+| @playwright/test / @axe-core/playwright | 1.66.0 / 4.13.0 | Playwright newest two weeks old |
+| @changesets/cli | 3.2.0 | latest |
+| size-limit | 14.0.1 | held |
+| @microsoft/api-extractor | 7.61.0 | newest two weeks old; bundles its own TypeScript 6.0.3 for analysis, see N1 |
+| publint / @arethetypeswrong/cli / knip | 0.3.25 / 0.18.5 / 6.55.0 | newest two weeks old |
 | bun | 1.4.2 | pinned in `packageManager` |
 | @tauri-apps/api / cli | 2.11.1 / 2.11.5 | latest |
 
@@ -55,8 +56,18 @@ into `baseline.toml` `[exceptions]` with a link back here.
 
 ### B2: React is held below 19.4
 
-- **Blocker.** `@react-three/fiber@9.8.1` peers `react >=19 <19.4`. 19.3.0 is the latest release today, so nothing is held back yet. The constraint caps the *next* upgrade.
+- **Blocker.** `@react-three/fiber@9.8.2` peers `react >=19 <19.4`. 19.3.1 is the latest release today, so nothing is held back yet. The constraint caps the *next* upgrade.
 - **Re-check when** react 19.4 ships. Upgrade only once a fiber release admits it.
+
+### Held on 2026-12-25
+
+| Package | Held at | Newer | Why, and when to re-check |
+|---|---|---|---|
+| storybook and its packages | 10.6.10 | 11.1.0 | major version: its own change |
+| happy-dom | 20.14.6 | 21.0.4 | major version: its own change. It also clears the two happy-dom advisories left in `bun audit` |
+| tsdown | 0.23.0 | 0.23.10 | `@vitavision/config-ts` peers this exact version, so a bump is a release of that package |
+| size-limit (and the Rolldown it bundles with) | 14.0.1 (Rolldown 1.2.11) | 14.3.0 (Rolldown 1.4.0) | the newer Rolldown minifies the same `dist/` slightly larger: `charts` measures 9.41 kB against its 9.4 kB budget. Re-check with the next change to that budget |
+| axe-core | 4.13.0 | 4.14.1 | 4.14 reports `label-content-name-mismatch` (serious) on two stories, `ui/Select` Open and `workbench/SequenceNavigator` CustomThumbnails. Move once the accessible names of both components are settled |
 
 ## Excluded packages
 
@@ -81,13 +92,12 @@ into `baseline.toml` `[exceptions]` with a link back here.
 
 ### N1: api-extractor bundles its own TypeScript
 
-`@microsoft/api-extractor` 7.59.2 depends on `typescript` 5.9.3 internally. It reads the
-emitted `.d.ts`, not the sources, so this is compatible with authoring in 6.0.3 as long as the
-declarations stay within syntax TS 5.9 parses.
+`@microsoft/api-extractor` 7.61.0 depends on `typescript` 6.0.3 internally (7.59.2 had 5.9.3).
+It reads the emitted `.d.ts`, not the sources, so this is compatible with authoring in 7.0.2 as
+long as the declarations stay within syntax TS 6.0 parses.
 
-**Re-check when** a declaration uses syntax newer than TS 5.9 and api-extractor fails, or
-when api-extractor moves to a newer TypeScript. With TypeScript 7.0.2 the reports are
-unchanged.
+**Re-check when** a declaration uses syntax newer than TS 6.0 and api-extractor fails, or
+when api-extractor moves to a newer TypeScript. The reports did not change with either move.
 
 ### N2: TypeScript 7 has no stable compiler API
 

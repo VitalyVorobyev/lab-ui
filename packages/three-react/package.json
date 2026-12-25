@@ -48,10 +48,10 @@
     "@vitavision/three": "workspace:^"
   },
   "devDependencies": {
-    "@react-three/fiber": "9.8.1",
-    "@storybook/react-vite": "10.6.0",
-    "@types/three": "0.187.0",
-    "storybook": "10.6.0",
+    "@react-three/fiber": "9.8.2",
+    "@storybook/react-vite": "10.6.10",
+    "@types/three": "0.188.0",
+    "storybook": "10.6.10",
     "three": "0.188.0"
   }
 }
