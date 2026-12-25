@@ -47,9 +47,9 @@
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
-    "@storybook/react-vite": "10.6.0",
+    "@storybook/react-vite": "10.6.10",
     "@vitavision/stage2d": "workspace:^",
     "@vitavision/ui": "workspace:^",
-    "storybook": "10.6.0"
+    "storybook": "10.6.10"
   }
 }

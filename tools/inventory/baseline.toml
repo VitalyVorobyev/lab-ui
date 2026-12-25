@@ -3,51 +3,52 @@
 # Rule: latest, unless a peer range blocks it; then the newest compatible version, with the
 # blocker and its re-check trigger recorded in docs/adrs/0002-toolchain-baseline.md.
 # Read from the npm registry 2026-09-26; the TypeScript and lint/format rows re-read
-# 2026-10-17 (the newest release at least two weeks old that day).
+# 2026-10-17 (the newest release at least two weeks old that day). The tools this repo installs
+# were re-read 2026-12-25 under the same two-week rule; see the ADR for what was held.
 #
 #   version = "x.y.z"   the baseline
 #   exact   = true      the declared range must be exactly this version (no ^/~)
 #   note    = "…"       shown next to a deviation
 
 [packages]
-react = { version = "19.3.0", note = "R3F 9.8.1 peers <19.4" }
-react-dom = { version = "19.3.0" }
-"@types/react" = { version = "19.3.0" }
+react = { version = "19.3.1", note = "R3F 9.8.2 peers <19.4" }
+react-dom = { version = "19.3.1" }
+"@types/react" = { version = "19.3.3" }
 "@types/react-dom" = { version = "19.3.0" }
 react-router = { version = "8.4.0" }
 typescript = { version = "7.0.2" }
-vite = { version = "8.3.1" }
-"@vitejs/plugin-react" = { version = "6.1.1" }
-vitest = { version = "5.0.2" }
-"@vitest/browser-playwright" = { version = "5.0.2" }
-tailwindcss = { version = "4.3.3" }
-"@tailwindcss/vite" = { version = "4.3.3" }
-"@tailwindcss/postcss" = { version = "4.3.3" }
-oxlint = { version = "1.86.0", exact = true, note = "JS plugins are alpha, outside semver: pinned exactly" }
-oxlint-tsgolint = { version = "7.0.2003", exact = true, note = "tracks the TypeScript release it embeds" }
-"@oxlint/plugins" = { version = "1.86.0", note = "moves with oxlint" }
-oxfmt = { version = "0.71.0", exact = true, note = "0.x: pinned exactly" }
-storybook = { version = "10.6.0" }
-"@storybook/addon-docs" = { version = "10.6.0" }
-"@storybook/addon-a11y" = { version = "10.6.0" }
-"@storybook/react-vite" = { version = "10.6.0" }
+vite = { version = "8.4.2" }
+"@vitejs/plugin-react" = { version = "6.3.1" }
+vitest = { version = "5.1.2" }
+"@vitest/browser-playwright" = { version = "5.1.2" }
+tailwindcss = { version = "4.3.5" }
+"@tailwindcss/vite" = { version = "4.3.5" }
+"@tailwindcss/postcss" = { version = "4.3.5" }
+oxlint = { version = "1.97.0", exact = true, note = "JS plugins are alpha, outside semver: pinned exactly" }
+oxlint-tsgolint = { version = "7.0.2009", exact = true, note = "tracks the TypeScript release it embeds" }
+"@oxlint/plugins" = { version = "1.97.0", note = "moves with oxlint" }
+oxfmt = { version = "0.82.0", exact = true, note = "0.x: pinned exactly" }
+storybook = { version = "10.6.10" }
+"@storybook/addon-docs" = { version = "10.6.10" }
+"@storybook/addon-a11y" = { version = "10.6.10" }
+"@storybook/react-vite" = { version = "10.6.10" }
 tsdown = { version = "0.23.0", exact = true, note = "0.x: pinned exactly" }
 three = { version = "0.188.0", exact = true, note = "three breaks on minor releases" }
-"@types/three" = { version = "0.187.0", exact = true }
-"@react-three/fiber" = { version = "9.8.1" }
+"@types/three" = { version = "0.188.0", exact = true }
+"@react-three/fiber" = { version = "9.8.2" }
 "@react-three/drei" = { version = "10.7.9" }
-konva = { version = "10.7.0", note = "only until the L6 stage decision" }
+konva = { version = "10.14.0", note = "only until the L6 stage decision" }
 react-konva = { version = "19.3.0", note = "only until the L6 stage decision" }
 motion = { version = "13.4.4" }
 lucide-react = { version = "1.48.0" }
-"@playwright/test" = { version = "1.63.0" }
+"@playwright/test" = { version = "1.66.0" }
 "@axe-core/playwright" = { version = "4.13.0" }
-"@changesets/cli" = { version = "3.0.3" }
+"@changesets/cli" = { version = "3.2.0" }
 size-limit = { version = "14.0.1" }
-"@microsoft/api-extractor" = { version = "7.59.2" }
-publint = { version = "0.3.24" }
+"@microsoft/api-extractor" = { version = "7.61.0" }
+publint = { version = "0.3.25" }
 "@arethetypeswrong/cli" = { version = "0.18.5" }
-knip = { version = "6.38.0" }
+knip = { version = "6.55.0" }
 "@tauri-apps/api" = { version = "2.11.1" }
 "@tauri-apps/cli" = { version = "2.11.5" }
 
