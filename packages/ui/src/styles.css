@@ -93,6 +93,9 @@
   --line: #e3e6e8;
   --line-strong: #878b8f;
   --canvas: #101214;
+  /* What a tinted fill with text on it (badge, callout, danger button) is mixed into. Light:
+     nothing, so what is behind shows through. */
+  --tint-base: transparent;
 
   --fg: #14171a;
   --fg-muted: #5b646d;
@@ -108,17 +111,22 @@
 }
 
 .dark {
-  --ground: #0b0d0f;
-  --surface: #14171a;
-  --raised: #1b1f23;
-  --overlay: #1f242a;
-  --line: #23282d;
-  --line-strong: #666e74;
+  /* A soft dark grey, not black: `canvas` is the one near-black, so the well an image sits in
+     still reads as a well. */
+  --ground: #16191d;
+  --surface: #1e2226;
+  --raised: #25292e;
+  --overlay: #2a2f35;
+  --line: #2c3338;
+  --line-strong: #757d84;
   --canvas: #080a0b;
+  /* Opaque in dark: over a dialog's lighter `overlay` a see-through tint drops its text below
+     4.5:1. */
+  --tint-base: var(--surface);
 
   --fg: #e8ebed;
-  --fg-muted: #8b949b;
-  --fg-subtle: #838d94;
+  --fg-muted: #9aa3aa;
+  --fg-subtle: #949ea5;
 
   --signal: #2db2d4;
   --signal-strong: #5fc7e0;

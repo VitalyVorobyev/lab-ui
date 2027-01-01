@@ -18,7 +18,7 @@ The semantic tokens live in `@vitavision/ui/styles.css`. Specimen: *Foundations 
 
 | Group | Tokens | Rule |
 |---|---|---|
-| Surfaces | `ground`, `surface`, `raised`, `overlay`, `canvas`, `line` | True-neutral greys, never blue-tinted. `canvas` is dark in both themes, because an image reads against black. `line` is for dividers, which are decoration and exempt from contrast rules. |
+| Surfaces | `ground`, `surface`, `raised`, `overlay`, `canvas`, `line` | True-neutral greys, never blue-tinted. `canvas` is dark in both themes, because an image reads against black. It is the only near-black: the dark `ground` is a soft dark grey, and each step up to `overlay` is lighter. `line` is for dividers, which are decoration and exempt from contrast rules. |
 | Boundaries | `line-strong` | The border that identifies a control: inputs, selects, segmented controls, switches, checkboxes, secondary buttons. ≥ 3:1 against `ground`, `surface` and `overlay` (WCAG 1.4.11). |
 | Text | `fg`, `fg-muted`, `fg-subtle` | ≥ 4.5:1 on `ground`, `surface`, `raised` and `overlay`, in both themes. |
 | Accent | `signal`, `signal-strong`, `signal-fg` | Means "you can act here": focus, selection, the active item, the primary action. It is never decoration. |
@@ -33,6 +33,9 @@ The semantic tokens live in `@vitavision/ui/styles.css`. Specimen: *Foundations 
 - **Must:** every text and boundary pair above holds in both themes. `ui/src/contrast.test.ts`
   checks them against the values in `styles.css`, including each verdict colour and `signal`
   as text on their own /12 tint.
+- **Must:** a tinted fill with text on it (badge, callout, danger button) mixes its tint into
+  `--tint-base`. That is transparent in light, so what is behind shows through, and `surface` in
+  dark, where over a dialog's `overlay` the text would drop below 4.5:1.
 - **Must:** `signal` stays apart from every verdict colour for a reader with any dichromacy:
   ≥ 8 OKLab ΔE×100 in light, ≥ 9.3 in dark (the same test file).
   - Both were retuned for this in 0.7. The 0.6 values were 1.7 apart under tritanopia, so a

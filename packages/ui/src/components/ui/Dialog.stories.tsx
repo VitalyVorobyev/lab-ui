@@ -2,8 +2,10 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState, type ComponentProps } from "react";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 
+import { Badge } from "./Badge";
 import { Button } from "./Button";
 import { ConfirmDialog, Dialog, DialogClose } from "./Dialog";
+import { Callout } from "./Feedback";
 import { Field } from "./Field";
 import { Input } from "./Input";
 
@@ -110,6 +112,36 @@ export const WithDescription: Story = {
   play: async () => {
     const dialog = await within(document.body).findByRole("dialog", { name: "Rename dataset" });
     await expect(dialog).toHaveAccessibleDescription("The new name is used in every report generated from now on.");
+  },
+};
+
+/** Badges and callouts keep their text readable on the dialog's `overlay`, in both themes. */
+export const WithStatus: Story = {
+  args: {
+    title: "Import finished",
+    footer: (
+      <DialogClose asChild>
+        <Button variant="primary">Done</Button>
+      </DialogClose>
+    ),
+    children: (
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap gap-2">
+          <Badge tone="normal">1,180 normal</Badge>
+          <Badge tone="defect">24 defect</Badge>
+          <Badge tone="warning">3 low contrast</Badge>
+          <Badge tone="info">grayscale</Badge>
+        </div>
+        <Callout tone="warning" title="3 images are low contrast">
+          They were imported, but a detector may miss features in them.
+        </Callout>
+      </div>
+    ),
+  },
+  play: async () => {
+    const dialog = await within(document.body).findByRole("dialog", { name: "Import finished" });
+    await expect(within(dialog).getByText("24 defect")).toBeVisible();
+    await expect(within(dialog).getByRole("status")).toHaveTextContent("3 images are low contrast");
   },
 };
 

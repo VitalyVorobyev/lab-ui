@@ -25,8 +25,11 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   // Soft rather than a solid red block. The verdict red is also the colour of a defect
   // badge, and a filled button of it reads as an alarm on a screen that is mostly grey.
   // Genuinely destructive actions are behind a confirmation dialog regardless. The hover
-  // tint stops at /15 so the red label keeps 4.5:1 on it.
-  danger: "bg-defect/10 text-defect ring-1 ring-inset ring-defect/30 hover:bg-defect/15",
+  // tint stops at 15 % so the red label keeps 4.5:1 on it.
+  danger: cn(
+    "bg-[color-mix(in_srgb,var(--defect)_10%,var(--tint-base))] text-defect ring-1 ring-inset ring-defect/30",
+    "hover:bg-[color-mix(in_srgb,var(--defect)_15%,var(--tint-base))]",
+  ),
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {

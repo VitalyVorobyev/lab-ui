@@ -22,11 +22,11 @@ export type Tone = "neutral" | "normal" | "defect" | "unlabeled" | "warning" | "
 
 const TONE_CLASSES: Record<Tone, string> = {
   neutral: "bg-raised text-fg-muted ring-line",
-  normal: "bg-normal/12 text-normal ring-normal/25",
-  defect: "bg-defect/12 text-defect ring-defect/25",
+  normal: "bg-[color-mix(in_srgb,var(--normal)_12%,var(--tint-base))] text-normal ring-normal/25",
+  defect: "bg-[color-mix(in_srgb,var(--defect)_12%,var(--tint-base))] text-defect ring-defect/25",
   unlabeled: "bg-raised text-fg-subtle ring-line",
-  warning: "bg-warn/12 text-warn ring-warn/25",
-  info: "bg-signal/12 text-signal ring-signal/25",
+  warning: "bg-[color-mix(in_srgb,var(--warn)_12%,var(--tint-base))] text-warn ring-warn/25",
+  info: "bg-[color-mix(in_srgb,var(--signal)_12%,var(--tint-base))] text-signal ring-signal/25",
 };
 
 const DOT_CLASSES: Record<Tone, string> = {
