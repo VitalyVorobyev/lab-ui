@@ -37,6 +37,8 @@ export { SCATTER_COLOUR_STEPS, colourDomain, colourStep, nearestProjected } from
 
 export { StackedBars, type BarRow, type StackedBarsProps } from "./BarChart";
 
+export { SignedBars, type SignedBarRow, type SignedBarSegment, type SignedBarsProps } from "./SignedBars";
+
 export { Histogram, type HistogramCounts, type HistogramOptions, type HistogramProps, type HistogramValues } from "./Histogram";
 
 export { ScoreHistogram, type ScoreHistogramProps } from "./ScoreHistogram";

@@ -477,6 +477,35 @@ export function seriesValueAt(points: readonly {
 }[], x: number): number | null;
 
 // @public
+export interface SignedBarRow {
+    interval?: readonly [number, number] | undefined;
+    label: string;
+    note?: string | undefined;
+    segments: readonly SignedBarSegment[];
+    total?: number | undefined;
+}
+
+// @public
+export function SignedBars(input: SignedBarsProps): JSX.Element;
+
+// @public
+export interface SignedBarSegment {
+    colour?: string | undefined;
+    name: string;
+    value: number;
+}
+
+// @public
+export interface SignedBarsProps {
+    className?: string | undefined;
+    domain?: readonly [number, number] | undefined;
+    format: (size: number) => string;
+    label: string;
+    rows: readonly SignedBarRow[];
+    showLegend?: boolean | undefined;
+}
+
+// @public
 export function StackedBars(input: StackedBarsProps): JSX.Element;
 
 // @public

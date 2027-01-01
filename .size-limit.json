@@ -32,7 +32,7 @@
   {
     "name": "@vitavision/charts",
     "path": "packages/charts/dist/index.js",
-    "limit": "9.4 kB",
+    "limit": "10.4 kB",
     "import": "*",
     "ignore": ["@vitavision/ui", "react", "react-dom", "react/jsx-runtime"]
   },

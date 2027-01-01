@@ -33,6 +33,11 @@ along a scan line or caliper axis, with detected edges drawn as labelled vertica
   `highlighted` rings one chosen elsewhere.
 - Points are a few batched paths, not one element each.
 
+**Signed contributions**: `SignedBars` shows `rows` of signed `segments` that add up to a net value, such as an error budget.
+- **Two sides of zero:** positive segments stack to the right, negative ones to the left, on one scale for all rows.
+- **Total:** a diamond under the bar, with a whisker for an `interval`. It is the sum unless `total` is given.
+- **Text:** `format` writes a value's size with its unit, and the chart adds the sign. Every value is also in text.
+
 **Error bands**: a series' `band` (`{ lower, upper, label? }`, one value per point) draws a translucent area in the
 series colour under the lines. The legend notes it, the hover readout reads `value ± half-width`, a missing edge leaves a gap, and the y
 domain grows to hold it unless `yDomain` is fixed.
