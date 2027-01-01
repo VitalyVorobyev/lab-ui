@@ -243,6 +243,16 @@ describe("PointCloud", () => {
     expect(cloud.geometry.getAttribute("color")).toBeUndefined();
   });
 
+  it("shows per-point colours as they are, whatever the single colour is", () => {
+    const white = new Color("white");
+    const cloud = new PointCloud({ positions: XYZ, colors: [1, 0, 0, 0, 1, 0, 0, 0, 1], color: "navy" });
+    expect(cloud.material.color.equals(white)).toBe(true);
+    cloud.setColor("red");
+    expect(cloud.material.color.equals(white)).toBe(true);
+    cloud.setPoints(XYZ);
+    expect(cloud.material.color.equals(new Color("red"))).toBe(true);
+  });
+
   it("leaves a missing colour black rather than reading past the list", () => {
     const cloud = new PointCloud({ positions: XYZ, colors: [1, 1, 1] });
     expect(Array.from(cloud.geometry.getAttribute("color").array)).toEqual([1, 1, 1, 0, 0, 0, 0, 0, 0]);
