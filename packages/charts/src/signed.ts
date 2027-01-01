@@ -82,9 +82,15 @@ export function signedColours(rows: readonly SignedRow[]): Map<string, string> {
   return new Map([...given].map(([name, colour], index) => [name, colour ?? seriesColour(index)]));
 }
 
-/** A value with an explicit sign; zero has none, and a non-finite value is an em dash. */
+/**
+ * A value with an explicit sign; a non-finite value is an em dash.
+ *
+ * A value that `format` rounds to zero has no sign, as a plain zero has none: the sign would
+ * claim a direction that the number does not show. A text without digits keeps its sign.
+ */
 export function signedText(value: number, format: (size: number) => string): string {
   if (!Number.isFinite(value)) return "—";
-  const sign = value > 0 ? "+" : value < 0 ? "−" : "";
-  return `${sign}${format(Math.abs(value))}`;
+  const size = format(Math.abs(value));
+  if (value === 0 || (/\d/.test(size) && !/[1-9]/.test(size))) return size;
+  return `${value > 0 ? "+" : "−"}${size}`;
 }

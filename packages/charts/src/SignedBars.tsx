@@ -47,7 +47,10 @@ export interface SignedBarsProps {
   rows: readonly SignedBarRow[];
   /** Accessible name of the table. Required. */
   label: string;
-  /** Writes a value's size with its unit, without its sign: the chart adds `+` or `−`. */
+  /**
+   * Writes a value's size with its unit, without its sign: the chart adds `+` or `−`, and
+   * neither to a value written as zero (`0.0 mm`).
+   */
   format: (size: number) => string;
   /**
    * A range the scale covers at least, to give two charts the same scale. It is widened to hold

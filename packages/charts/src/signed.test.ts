@@ -106,6 +106,20 @@ describe("signedText", () => {
     expect(signedText(-0, format)).toBe("0.0 mm");
   });
 
+  it("writes no sign for a value that is rounded to zero", () => {
+    expect(signedText(0.04, format)).toBe("0.0 mm");
+    expect(signedText(-0.04, format)).toBe("0.0 mm");
+    expect(signedText(0.06, format)).toBe("+0.1 mm");
+    expect(signedText(-0.06, format)).toBe("−0.1 mm");
+  });
+
+  it("keeps the sign of a text without digits, except for zero", () => {
+    const words = () => "small";
+    expect(signedText(0.04, words)).toBe("+small");
+    expect(signedText(-0.04, words)).toBe("−small");
+    expect(signedText(0, words)).toBe("small");
+  });
+
   it("does not write a missing value as a number", () => {
     expect(signedText(Number.NaN, format)).toBe("—");
     expect(signedText(-Infinity, format)).toBe("—");
