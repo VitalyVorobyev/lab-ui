@@ -2,6 +2,7 @@ import {
   Box3,
   BufferAttribute,
   BufferGeometry,
+  Color,
   type ColorRepresentation,
   Float32BufferAttribute,
   Points,
@@ -21,8 +22,8 @@ export interface PointCloudOptions {
    */
   positions: ArrayLike<number>;
   /**
-   * One colour per point, flat `[r0, g0, b0, …]` with each channel in `[0, 1]`. Without it every
-   * point is `color`. Must have as many triples as `positions`; a shorter list leaves the rest black.
+   * One colour per point, flat `[r0, g0, b0, …]` with each channel in `[0, 1]`, linear as
+   * three's own vertex colours are (`new Color(css).toArray()`). Without it every point is `color`. Must have as many triples as `positions`; a shorter list leaves the rest black.
    */
   colors?: ArrayLike<number> | undefined;
   /** The colour of every point when `colors` is absent. Defaults to white. */
@@ -96,6 +97,8 @@ const NO_RAYCAST: Points["raycast"] = () => undefined;
  */
 export class PointCloud extends Points<BufferGeometry, PointsMaterial> {
   #count = 0;
+  /** The colour for when there are no per-point colours. */
+  readonly #color = new Color();
 
   constructor({
     positions,
@@ -112,6 +115,7 @@ export class PointCloud extends Points<BufferGeometry, PointsMaterial> {
     );
     this.raycast = NO_RAYCAST;
     this.layers.set(layer);
+    this.#color.set(color);
     this.setPoints(positions, colors);
   }
 
@@ -156,6 +160,7 @@ export class PointCloud extends Points<BufferGeometry, PointsMaterial> {
       this.material.vertexColors = colors !== undefined;
       this.material.needsUpdate = true;
     }
+    this.#paint();
     this.#count = count;
     // Bounds from the kept points only, so culling is right and a cloud with no points has an empty box.
     if (count === 0) {
@@ -170,7 +175,14 @@ export class PointCloud extends Points<BufferGeometry, PointsMaterial> {
 
   /** Change the colour used when there are no per-point colours. */
   setColor(color: ColorRepresentation): void {
-    this.material.color.set(color);
+    this.#color.set(color);
+    this.#paint();
+  }
+
+  /** three multiplies the colour of a point by that of the material, so per-point colours need a white one. */
+  #paint(): void {
+    if (this.material.vertexColors) this.material.color.set("white");
+    else this.material.color.copy(this.#color);
   }
 
   /** Change the point size (see {@link PointCloudOptions.size}). */

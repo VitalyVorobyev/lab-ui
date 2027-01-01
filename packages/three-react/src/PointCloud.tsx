@@ -16,7 +16,8 @@ export interface PointCloudProps {
    */
   positions: ArrayLike<number>;
   /**
-   * One colour per point, flat `[r0, g0, b0, …]`, each channel in `[0, 1]`. Without it every
+   * One colour per point, flat `[r0, g0, b0, …]`, each channel in `[0, 1]` and linear
+   * (`new Color(css).toArray()`). Without it every
    * point is `color`.
    */
   colors?: ArrayLike<number> | undefined;
