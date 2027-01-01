@@ -16,10 +16,10 @@ import { cn } from "./cn";
 export type CalloutTone = "info" | "warning" | "error" | "success";
 
 const CALLOUT: Record<CalloutTone, { classes: string; Icon: typeof Info }> = {
-  info: { classes: "border-signal/30 bg-signal/8 text-fg", Icon: Info },
-  warning: { classes: "border-warn/30 bg-warn/8 text-fg", Icon: AlertTriangle },
-  error: { classes: "border-defect/30 bg-defect/8 text-fg", Icon: XCircle },
-  success: { classes: "border-normal/30 bg-normal/8 text-fg", Icon: CheckCircle2 },
+  info: { classes: "border-signal/30 bg-[color-mix(in_srgb,var(--signal)_8%,var(--tint-base))] text-fg", Icon: Info },
+  warning: { classes: "border-warn/30 bg-[color-mix(in_srgb,var(--warn)_8%,var(--tint-base))] text-fg", Icon: AlertTriangle },
+  error: { classes: "border-defect/30 bg-[color-mix(in_srgb,var(--defect)_8%,var(--tint-base))] text-fg", Icon: XCircle },
+  success: { classes: "border-normal/30 bg-[color-mix(in_srgb,var(--normal)_8%,var(--tint-base))] text-fg", Icon: CheckCircle2 },
 };
 
 const ICON_TONE: Record<CalloutTone, string> = {

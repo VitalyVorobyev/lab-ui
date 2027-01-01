@@ -93,6 +93,9 @@
   --line: #e3e6e8;
   --line-strong: #878b8f;
   --canvas: #101214;
+  /* What a tinted fill with text on it (badge, callout, danger button) is mixed into. Light:
+     nothing, so what is behind shows through. */
+  --tint-base: transparent;
 
   --fg: #14171a;
   --fg-muted: #5b646d;
@@ -117,6 +120,9 @@
   --line: #2c3338;
   --line-strong: #757d84;
   --canvas: #080a0b;
+  /* Opaque in dark: over a dialog's lighter `overlay` a see-through tint drops its text below
+     4.5:1. */
+  --tint-base: var(--surface);
 
   --fg: #e8ebed;
   --fg-muted: #9aa3aa;

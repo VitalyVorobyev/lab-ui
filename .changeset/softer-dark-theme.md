@@ -15,6 +15,6 @@ The dark theme is a soft neutral grey instead of near-black. The light theme doe
 | `--fg-muted` | `#8b949b` | `#9aa3aa` |
 | `--fg-subtle` | `#838d94` | `#949ea5` |
 
-The quiet text and the borders are lighter to match, so text stays at least 4.5:1 and control borders at least 3:1 on every surface. `--canvas`, behind images, stays near-black. In dark, the `danger` button has its own opaque fill, so its red label stays readable in a dialog. Charts and 3D scenes read these tokens and follow without an update.
+The quiet text and the borders are lighter to match, so text stays at least 4.5:1 and control borders at least 3:1 on every surface. `--canvas`, behind images, stays near-black. In dark, badges, callouts and the `danger` button have an opaque fill (their tint on `--surface`, through the new `--tint-base`), so their text stays readable in a dialog or popover. Charts and 3D scenes read these tokens and follow without an update.
 
 To keep the old look, set the old values under `.dark` after importing `styles.css`. An app that copies a dark value by hand, such as a `theme-color` meta tag or a splash background, should take the new one.

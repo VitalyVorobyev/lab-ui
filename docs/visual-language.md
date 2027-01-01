@@ -33,6 +33,9 @@ The semantic tokens live in `@vitavision/ui/styles.css`. Specimen: *Foundations 
 - **Must:** every text and boundary pair above holds in both themes. `ui/src/contrast.test.ts`
   checks them against the values in `styles.css`, including each verdict colour and `signal`
   as text on their own /12 tint.
+- **Must:** a tinted fill with text on it (badge, callout, danger button) mixes its tint into
+  `--tint-base`. That is transparent in light, so what is behind shows through, and `surface` in
+  dark, where over a dialog's `overlay` the text would drop below 4.5:1.
 - **Must:** `signal` stays apart from every verdict colour for a reader with any dichromacy:
   ≥ 8 OKLab ΔE×100 in light, ≥ 9.3 in dark (the same test file).
   - Both were retuned for this in 0.7. The 0.6 values were 1.7 apart under tritanopia, so a
