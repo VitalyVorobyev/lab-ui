@@ -18,7 +18,7 @@ The semantic tokens live in `@vitavision/ui/styles.css`. Specimen: *Foundations 
 
 | Group | Tokens | Rule |
 |---|---|---|
-| Surfaces | `ground`, `surface`, `raised`, `overlay`, `canvas`, `line` | True-neutral greys, never blue-tinted. `canvas` is dark in both themes, because an image reads against black. `line` is for dividers, which are decoration and exempt from contrast rules. |
+| Surfaces | `ground`, `surface`, `raised`, `overlay`, `canvas`, `line` | True-neutral greys, never blue-tinted. `canvas` is dark in both themes, because an image reads against black. It is the only near-black: the dark `ground` is a soft dark grey, and each step up to `overlay` is lighter. `line` is for dividers, which are decoration and exempt from contrast rules. |
 | Boundaries | `line-strong` | The border that identifies a control: inputs, selects, segmented controls, switches, checkboxes, secondary buttons. ≥ 3:1 against `ground`, `surface` and `overlay` (WCAG 1.4.11). |
 | Text | `fg`, `fg-muted`, `fg-subtle` | ≥ 4.5:1 on `ground`, `surface`, `raised` and `overlay`, in both themes. |
 | Accent | `signal`, `signal-strong`, `signal-fg` | Means "you can act here": focus, selection, the active item, the primary action. It is never decoration. |
